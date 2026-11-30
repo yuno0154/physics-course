@@ -533,6 +533,11 @@ calc_block("c_err")
 sec(4, "오차의 물리적 원인 분석")
 qtext(Q["q4a"])
 st.markdown(f"<div class='sq'>{Q['q4a1']}</div>", unsafe_allow_html=True)
+st.markdown("""<table class='score' style='max-width:620px;margin:4px 0 6px 14px;text-align:center'>
+<tr><th>진동수 (20 °C, v = 343 m/s)</th><th>λ = v/f</th><th>5λ/4 (L2와 비교)</th><th>7λ/4 (L1과 비교)</th></tr>
+<tr><td>1150 Hz</td><td>0.298 m</td><td>0.373 m</td><td>0.522 m</td></tr><tr><td>1200 Hz</td><td>0.286 m</td><td>0.357 m</td><td>0.500 m</td></tr><tr><td>1250 Hz</td><td>0.274 m</td><td>0.343 m</td><td>0.480 m</td></tr>
+</table>""", unsafe_allow_html=True)
+st.caption("이론 공명 위치(물 표면 → 필름 끝). 실내 온도가 다르면 v = 331 + 0.6t로 v가 달라지므로 값이 조금 달라집니다.")
 calc_block("c_delta")
 st.markdown(f"<div class='sq'>{Q['q4a2']}</div>", unsafe_allow_html=True)
 st.text_area("4-① (나)", key="q4a", height=110, label_visibility="collapsed")
