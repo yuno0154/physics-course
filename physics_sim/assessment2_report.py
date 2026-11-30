@@ -511,6 +511,21 @@ def calc_block(prefix):
 # 6. [3] 차내 음속 산출
 # ════════════════════════════════════════════════════════════════════
 sec(3, "차내 음속 산출", "식 → 대입 → 결과·단위")
+with st.expander("⌨️ 계산 칸 입력 방법 (식 → 값 대입 → 결과)", expanded=True):
+    st.markdown("""
+<div class='steps'>
+<ul>
+<li><b>식</b>: 문자로 된 식을 씁니다. <b>값 대입</b>: 식의 문자에 측정값(평균)을 넣은 식을 씁니다.
+<b>결과</b>: 계산한 값과 <b>단위</b>를 함께 씁니다(예: m, m/s, %).</li>
+<li>키보드로 쓰기 어려운 기호는 이렇게 바꿔 써도 됩니다.
+&nbsp;λ → <code>lambda</code> 또는 <code>람다</code> · L₁ → <code>L1</code> · L₂ → <code>L2</code> ·
+× → <code>*</code> · ÷ → <code>/</code> · 괄호는 그대로 <code>( )</code></li>
+<li>길이는 <b>m 단위</b>로 바꿔 대입하고(45.0 cm → 0.450), 온도는 그날 온도계로 잰 실내 온도를 씁니다.</li>
+<li>예시(이 평가와 다른 양): 식 <code>T = 1/f</code> → 값 대입 <code>T = 1/1150</code> → 결과 <code>0.00087 s</code></li>
+<li>윈도우 한글 입력기에서는 <b>ㅎ + 한자 키</b>로 그리스 문자(λ), <b>ㄷ + 한자 키</b>로 × ÷ ± 를 넣을 수도 있습니다.</li>
+<li>4번(Δ)과 5번(35 °C 음속) 계산 칸도 같은 방법으로 씁니다.</li>
+</ul>
+</div>""", unsafe_allow_html=True)
 qtext(Q["q3a"])
 calc_block("c_lam")
 calc_block("c_v")
