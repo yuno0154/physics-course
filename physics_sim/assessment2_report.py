@@ -533,11 +533,26 @@ calc_block("c_err")
 sec(4, "오차의 물리적 원인 분석")
 qtext(Q["q4a"])
 st.markdown(f"<div class='sq'>{Q['q4a1']}</div>", unsafe_allow_html=True)
-st.markdown("""<table class='score' style='max-width:620px;margin:4px 0 6px 14px;text-align:center'>
-<tr><th>진동수 (20 °C, v = 343 m/s)</th><th>λ = v/f</th><th>5λ/4 (L2와 비교)</th><th>7λ/4 (L1과 비교)</th></tr>
-<tr><td>1150 Hz</td><td>0.298 m</td><td>0.373 m</td><td>0.522 m</td></tr><tr><td>1200 Hz</td><td>0.286 m</td><td>0.357 m</td><td>0.500 m</td></tr><tr><td>1250 Hz</td><td>0.274 m</td><td>0.343 m</td><td>0.480 m</td></tr>
+_tc1, _tc2 = st.columns([1, 2.6])
+_tc1.text_input("이론값 계산 온도 t (°C)", key="theory_t",
+                placeholder=f"{num('temp'):g}" if num("temp") is not None else "20")
+_tt = num("theory_t")
+_t_src = "직접 입력"
+if _tt is None:
+    _tt = num("temp")
+    _t_src = "1번에 입력한 실내 온도"
+if _tt is None:
+    _tt, _t_src = 20.0, "기본값"
+_vt = 331 + 0.6 * _tt
+_rows = "".join(f"<tr><td>{fq} Hz</td><td>{_vt / fq:.3f} m</td><td>{5 * _vt / (4 * fq):.3f} m</td>"
+                f"<td>{7 * _vt / (4 * fq):.3f} m</td></tr>" for fq in (1150, 1200, 1250))
+_tc2.markdown(f"<div style='padding-top:30px;color:#334155'>t = <b>{_tt:g} °C</b> ({_t_src}) → "
+              f"v = 331 + 0.6 × {_tt:g} = <b>{_vt:.1f} m/s</b></div>", unsafe_allow_html=True)
+st.markdown(f"""<table class='score' style='max-width:620px;margin:4px 0 6px 14px;text-align:center'>
+<tr><th>진동수</th><th>λ = v/f</th><th>5λ/4 (L2와 비교)</th><th>7λ/4 (L1과 비교)</th></tr>
+{_rows}
 </table>""", unsafe_allow_html=True)
-st.caption("이론 공명 위치(물 표면 → 필름 끝). 실내 온도가 다르면 v = 331 + 0.6t로 v가 달라지므로 값이 조금 달라집니다.")
+st.caption("이론 공명 위치(물 표면 → 필름 끝). 온도 칸을 비우면 1번에 입력한 실내 온도(없으면 20 °C)로 계산합니다.")
 calc_block("c_delta")
 st.markdown(f"<div class='sq'>{Q['q4a2']}</div>", unsafe_allow_html=True)
 st.text_area("4-① (나)", key="q4a", height=110, label_visibility="collapsed")
