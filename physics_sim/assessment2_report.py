@@ -479,6 +479,9 @@ tb2.button("➖ 마지막 회차 삭제", on_click=cb_del_trial, disabled=n_tria
 sec(2, "관의 경계 조건과 파장")
 qtext(Q["q2a"])
 st.caption("평가지(종이)의 두 공기 기둥 그림에 정상파를 그리고 배·마디를 표시한 뒤, 사진을 찍어 올립니다.")
+tip("두 공명은 기본 진동이 아닙니다. 첫 번째 공명은 <b>L1 = 7λ/4</b>(마디 4개·배 4개), "
+    "두 번째 공명은 <b>L2 = 5λ/4</b>(마디 3개·배 3개)입니다. 막힌 끝(물 표면)은 <b>마디</b>, "
+    "열린 끝(필름 끝)은 <b>배</b>이고, 마디와 배 사이 간격은 λ/4입니다.")
 _draw_img = os.path.join(IMG_DIR, "draw_template.png")
 if os.path.exists(_draw_img):
     st.image(_draw_img, caption="평가지 2-① 그림 (막힌 끝: 물 표면, 열린 끝: 필름 끝)", width=360)
