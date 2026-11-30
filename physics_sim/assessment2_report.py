@@ -57,16 +57,20 @@ SITUATION = ("자율주행차 음향 설계팀은 차량 실내 마이크로 바
              "이 계산의 기준이 되는 것이 차내 공기에서 소리의 속력이다. "
              "여러분의 모둠은 정상파 공명을 이용하여 이 값을 직접 측정한다.")
 STEPS = [
-    "준비물: 눈금실린더(메스실린더), OHP 투명 필름, 접착테이프, 자, 온도계, 스마트폰(소리 발생 앱)",
-    "투명 필름을 둥글게 말아 원통을 만들어 눈금실린더 안쪽에 끼운다. 실린더 바닥이 막힌 끝, 필름 위 끝이 열린 끝이다.",
-    "스마트폰으로 일정한 진동수 f의 소리를 내어 필름 끝에 가까이 둔다. <b>진동수는 1개로 정해</b> 모든 회차에 같은 값을 쓴다.",
-    "필름을 최대로 빼 놓은 뒤 조금씩 밀어 넣으면서 소리가 가장 크게 들리는 곳(공명)을 찾아 "
-    "바닥에서 필름 끝까지의 높이를 첫 번째 공명 L1로 기록하고, 계속 밀어 넣으면서 두 번째 공명 L2를 기록한다. "
-    "3회 이상 반복한다(추가 측정은 표의 <b>➕ 회차 추가</b>).",
+    "준비물: 500 mL 메스실린더, 물, A4 OHP 필름, 접착테이프, 50 cm 자, 유성펜(또는 마스킹테이프), 온도계, "
+    "스마트폰(phyphox <b>톤 발생기</b>)",
+    "메스실린더에 물을 <b>151 mL</b> 눈금까지 채운다. 물 표면에서 실린더 입구까지 <b>30 cm</b>이고, 물 표면이 막힌 끝이다.",
+    "OHP 필름을 길이 <b>30 cm</b> 원통으로 말아 테이프로 고정하고 실린더 안에 끼운다. 필름 위 끝이 열린 끝이다.",
+    "phyphox 톤 발생기로 1150·1200·1250 Hz 중 <b>진동수 1개</b>를 정해 소리를 내고, 스마트폰을 필름 입구에 가까이 둔다. "
+    "모든 회차에 같은 진동수를 쓴다.",
+    "필름을 최대로 빼 놓은 뒤 천천히 밀어 넣으면서 소리가 가장 크게 들리는 곳(공명)을 찾는다. "
+    "먼저 만나는 공명이 첫 번째 공명 L1, 계속 밀어 넣어 만나는 공명이 두 번째 공명 L2이다.",
+    "공명 위치마다 필름과 실린더가 <b>겹친 길이</b>를 재어 <b>L = 60 cm − 겹친 길이</b>로 공기 기둥 길이를 구한다"
+    "(아래 <b>📏 길이 재는 법</b>). 3회 이상 반복한다(추가 측정은 표의 <b>➕ 회차 추가</b>).",
 ]
 Q = {
     "q2a": "① 두 공기 기둥에 공명할 때 관 속 공기의 정상파(진동 범위)를 그리고, 배와 마디를 표시하시오.",
-    "q2b": "② 막힌 끝(눈금실린더 바닥)과 열린 끝(필름 끝)이 각각 배인지 마디인지 쓰고, 그 까닭을 매질(공기) 입자가 진동할 수 있는지로 설명하시오.",
+    "q2b": "② 막힌 끝(물 표면)과 열린 끝(필름 끝)이 각각 배인지 마디인지 쓰고, 그 까닭을 매질(공기) 입자가 진동할 수 있는지로 설명하시오.",
     "q2c": "③ L1, L2를 파장 λ으로 나타내고, λ = 2(L1 − L2)임을 보이시오.",
     "q3a": "① 측정한 평균값으로 소리의 파장과 속력을 구하시오. (식 → 대입 → 결과·단위)",
     "q3b": "② 이론값 v = 331 + 0.6t (m/s, t는 °C)로 실내 온도에서의 음속을 구하고, 측정값과의 오차율(%)을 구하시오.",
@@ -303,7 +307,7 @@ with g1:
         st.markdown("<div class='card-t'>🚘 상황</div>", unsafe_allow_html=True)
         st.markdown(SITUATION)
         st.markdown(f"<span class='pill'>성취기준 {STANDARD.split(']')[0]}]</span>"
-                    "<span class='pill'>눈금실린더 + OHP 필름 공기 기둥</span><span class='pill'>진동수 1개 고정</span>"
+                    "<span class='pill'>메스실린더(물 151 mL) + OHP 필름 공기 기둥</span><span class='pill'>진동수 1개 고정</span>"
                     "<span class='pill'>3회 이상 반복 측정</span>",
                     unsafe_allow_html=True)
 with g2:
@@ -312,6 +316,82 @@ with g2:
         st.markdown("<div class='steps'><ol>" + "".join(f"<li>{s}</li>" for s in STEPS) +
                     "<li>이 페이지 <b>1~5번</b>을 작성하고, 맨 아래에서 <b>보고서 PDF</b>를 받아 패들렛에 제출한다.</li>"
                     "</ol></div>", unsafe_allow_html=True)
+
+# ── 실험 안내: 장치 만들기와 길이 재는 법 ─────────────────────────
+GUIDE_SVG = """
+<svg viewBox="0 0 330 440" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:300px;font-family:sans-serif">
+  <defs><marker id="ah" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto-start-reverse">
+    <path d="M0,0 L8,4 L0,8 z" fill="currentColor"/></marker></defs>
+  <!-- 메스실린더 -->
+  <rect x="95" y="190" width="70" height="235" fill="none" stroke="#334155" stroke-width="3"/>
+  <rect x="97" y="370" width="66" height="53" fill="#bfdbfe"/>
+  <line x1="95" y1="370" x2="165" y2="370" stroke="#2563eb" stroke-width="2"/>
+  <text x="130" y="402" font-size="12" text-anchor="middle" fill="#1e40af">물 151 mL</text>
+  <!-- OHP 필름 원통 (겹친 길이 12 cm 예) -->
+  <rect x="103" y="82" width="54" height="180" fill="#fde68a" fill-opacity="0.35" stroke="#d97706" stroke-width="2.5" stroke-dasharray="6 3"/>
+  <text x="130" y="76" font-size="12" text-anchor="middle" fill="#b45309">OHP 필름 30 cm</text>
+  <!-- 스마트폰 -->
+  <rect x="112" y="30" width="36" height="30" rx="4" fill="#1e293b"/>
+  <text x="130" y="49" font-size="9" text-anchor="middle" fill="#fde047">1150 Hz</text>
+  <!-- 30 cm (수면→입구) -->
+  <g color="#475569"><line x1="180" y1="190" x2="180" y2="370" stroke="currentColor" stroke-width="1.5" marker-start="url(#ah)" marker-end="url(#ah)"/></g>
+  <text x="186" y="285" font-size="12" fill="#475569">30 cm</text>
+  <!-- 겹친 길이 -->
+  <g color="#dc2626"><line x1="210" y1="190" x2="210" y2="262" stroke="currentColor" stroke-width="2" marker-start="url(#ah)" marker-end="url(#ah)"/></g>
+  <text x="216" y="222" font-size="12" fill="#dc2626">겹친 길이</text>
+  <text x="216" y="237" font-size="11" fill="#dc2626">(필름 아래 끝</text>
+  <text x="216" y="251" font-size="11" fill="#dc2626">~ 실린더 입구)</text>
+  <!-- x -->
+  <g color="#059669"><line x1="180" y1="82" x2="180" y2="190" stroke="currentColor" stroke-width="1.5" marker-start="url(#ah)" marker-end="url(#ah)"/></g>
+  <text x="186" y="140" font-size="12" fill="#059669">x (입구 위로</text>
+  <text x="186" y="155" font-size="12" fill="#059669">나온 길이)</text>
+  <!-- L -->
+  <g color="#2563eb"><line x1="60" y1="82" x2="60" y2="370" stroke="currentColor" stroke-width="2.5" marker-start="url(#ah)" marker-end="url(#ah)"/></g>
+  <line x1="55" y1="82" x2="103" y2="82" stroke="#2563eb" stroke-dasharray="3 3"/>
+  <line x1="55" y1="370" x2="95" y2="370" stroke="#2563eb" stroke-dasharray="3 3"/>
+  <text x="50" y="215" font-size="15" font-weight="bold" fill="#2563eb" text-anchor="end">L</text>
+  <text x="50" y="235" font-size="10" fill="#2563eb" text-anchor="end">공기 기둥</text>
+  <text x="165" y="436" font-size="11" text-anchor="middle" fill="#334155">L = 60 cm − 겹친 길이 = 30 cm + x</text>
+</svg>"""
+
+with st.container(border=True):
+    st.markdown("<div class='card-t'>📏 실험 안내 — 장치 만들기와 길이 재는 법</div>", unsafe_allow_html=True)
+    ga, gb = st.columns([1, 1.6])
+    with ga:
+        st.markdown(GUIDE_SVG, unsafe_allow_html=True)
+    with gb:
+        st.markdown("""
+<div class='steps'>
+<b>① 장치 만들기</b>
+<ol>
+<li>500 mL 메스실린더에 물을 <b>151 mL</b> 눈금까지 채운다. 물 표면에서 실린더 입구까지가 <b>30 cm</b>가 된다.</li>
+<li>OHP 필름을 길이 <b>30 cm</b> 원통으로 말아 테이프로 고정한다. 실린더 안에서 위아래로 부드럽게 미끄러질 만큼 굵기를 맞춘다.</li>
+<li>공기 기둥은 <b>물 표면(막힌 끝)부터 필름 위 끝(열린 끝)까지</b>이다. 필름과 실린더를 합한 전체 길이는 60 cm이므로
+<b>L = 60 cm − 겹친 길이</b>이다. 그래서 길이는 <b>50 cm 자</b> 하나로 잴 수 있다(겹친 길이는 30 cm를 넘지 않는다).</li>
+</ol>
+<b>② 공명 찾기</b>
+<ol>
+<li>phyphox <b>톤 발생기</b>에서 진동수 1개(1150·1200·1250 Hz 중)를 정해 소리를 켜고, 스마트폰을 필름 입구 바로 위에 둔다.</li>
+<li>필름을 최대로 빼 놓은 뒤 <b>천천히</b> 밀어 넣는다. 소리가 확 커지는 곳이 첫 번째 공명(L1)이다.
+계속 밀어 넣어 다시 커지는 곳이 두 번째 공명(L2)이다.</li>
+<li>공명은 한 점이 아니라 폭이 있다. 내려가면서 커지기 시작한 곳과 올라오면서 커지기 시작한 곳을 각각 표시하고
+<b>그 가운데</b>를 공명 위치로 정한다.</li>
+</ol>
+<b>③ 길이 재기 (50 cm 자)</b>
+<ol>
+<li><b>방법 A (겹친 길이):</b> 공명 위치에서 필름을 잡은 채, 실린더 입구와 만나는 필름 위치에 유성펜이나 마스킹테이프로 표시한다.
+필름을 빼서 <b>필름 아래 끝 ~ 표시</b>까지 길이를 잰다 → <b>L = 60 cm − 겹친 길이</b></li>
+<li><b>방법 B (나온 길이):</b> 필름을 꽂은 채 <b>실린더 입구 ~ 필름 위 끝</b> 길이 x를 잰다 → <b>L = 30 cm + x</b></li>
+<li>예: 겹친 길이 15.0 cm → L = 60 − 15.0 = 45.0 cm → 표에는 <b>0.450</b> (m)으로 입력한다.</li>
+<li>L1, L2를 한 번씩 재면 1회이다. 필름을 다시 끝까지 빼고 같은 진동수로 <b>3회 이상</b> 반복한다.</li>
+</ol>
+<b>④ 주의</b>
+<ul>
+<li>시작 전에 실내 온도를 기록하고, 측정 중 물을 더 넣거나 쏟지 않는다(수면 위치가 바뀌면 30 cm 기준이 달라진다).</li>
+<li>자는 필름·실린더와 나란히 대고 눈높이를 맞춰 읽는다. 주변 모둠 소리와 겹치지 않게 순서를 정해 측정한다.</li>
+</ul>
+</div>""", unsafe_allow_html=True)
+        st.caption("참고 영상: 미래엔 「정상파를 이용한 음파의 진행 속력 측정하기」")
 
 with st.container(border=True):
     st.markdown(f"<div class='card-t'>📋 평가 안내 — 정상파 공명 데이터 분석 및 관 경계 조건 기반 차내 음속 구하기 "
@@ -339,13 +419,13 @@ with m1:
     e1, e2 = st.columns(2)
     e1.text_input("진동수 f (Hz)", key="freq", placeholder="예: 1150")
     e2.text_input("실내 온도 (°C)", key="temp")
-    tip("모둠이 정한 <b>진동수 1개</b>를 모든 회차에 사용합니다. L은 <b>눈금실린더 바닥에서 필름 끝까지의 높이</b>"
-        "(공기 기둥 길이)입니다. 필름을 밀어 넣으며 먼저 만나는 긴 쪽이 첫 번째 공명 L1, 다음이 두 번째 공명 L2입니다. "
+    tip("모둠이 정한 <b>진동수 1개</b>를 모든 회차에 사용합니다. L은 <b>물 표면에서 필름 끝까지의 길이</b>"
+        "(공기 기둥 길이, <b>60 cm − 겹친 길이</b>)이며, 표에는 <b>m 단위</b>로 씁니다(예: 45.0 cm → 0.450). 필름을 밀어 넣으며 먼저 만나는 긴 쪽이 첫 번째 공명 L1, 다음이 두 번째 공명 L2입니다. "
         "참고 페이지의 <b>3D 공명 실험실</b>로 측정할 때도 진동수 1개만 정해 사용합니다.")
 with m2:
     _res_img = os.path.join(IMG_DIR, "resonance_L1_L2.jpg")
     if os.path.exists(_res_img):
-        st.image(_res_img, caption="3D 공명 실험실 화면: 공기 기둥 길이 L1, L2 (바닥 → 필름 끝)", width=300)
+        st.image(_res_img, caption="3D 공명 실험실 화면: 공기 기둥 길이 L1, L2 (시뮬레이션은 실린더 바닥, 실제 실험은 물 표면이 막힌 끝)", width=300)
 
 hdr = st.columns([0.8, 1, 1, 1])
 for c, t in zip(hdr, ["회차", "L1 (m)", "L2 (m)", "L1 − L2 (m)"]):
@@ -375,7 +455,7 @@ qtext(Q["q2a"])
 st.caption("평가지(종이)의 두 공기 기둥 그림에 정상파를 그리고 배·마디를 표시한 뒤, 사진을 찍어 올립니다.")
 _draw_img = os.path.join(IMG_DIR, "draw_template.png")
 if os.path.exists(_draw_img):
-    st.image(_draw_img, caption="평가지 2-① 그림 (막힌 끝: 눈금실린더 바닥, 열린 끝: 필름 끝)", width=360)
+    st.image(_draw_img, caption="평가지 2-① 그림 (막힌 끝: 물 표면, 열린 끝: 필름 끝)", width=360)
 p1, p2 = st.columns([1.3, 1])
 with p1:
     st.file_uploader("그림 사진 올리기 (jpg·png)", type=["png", "jpg", "jpeg"], key="draw_upload",
@@ -472,7 +552,7 @@ def report_blocks():
     B.append(("note", f"[상황] {SITUATION}"))
     B.append(("h", 1, "실험 준비와 측정"))
     B.append(("grid", ["진동수 f (Hz)", "실내 온도 (°C)", "L 측정 기준"],
-              [[ss("freq"), ss("temp"), "눈금실린더 바닥 → 필름 끝"]], (0, 1), [50, 50, 78]))
+              [[ss("freq"), ss("temp"), "물 표면 → 필름 끝 (60 cm − 겹친 길이)"]], (0, 1), [50, 50, 78]))
     trow = [[str(i + 1), ss(f"L1_{i}"), ss(f"L2_{i}"), fmt(rows[i][2])] for i in range(n_trials())]
     trow.append(["평균", fmt(avgs[0]), fmt(avgs[1]), fmt(avgs[2])])
     B.append(("grid", ["회차", "L1 (m)", "L2 (m)", "L1 − L2 (m)  ▣자동"], trow, (1, 2), [28, 50, 50, 50]))
@@ -778,7 +858,13 @@ with st.expander("🔒 교사용 확인"):
             st.markdown("\n".join(lines))
         else:
             st.caption("측정 진동수와 L1·L2가 입력되면 기준 계산값이 표시됩니다.")
-        st.caption("예시(3D 공명 실험실, 1150 Hz, 20 °C): L1 ≈ 0.516 m, L2 ≈ 0.367 m → λ ≈ 0.298 m, "
-                   "v ≈ 343 m/s, Δ = 7λ/4 − L1 ≈ 0.006 m (개구단 보정)")
+        tT = t if t is not None else 20.0
+        vT = 331 + 0.6 * tT
+        st.markdown(f"**이론 공명 위치** (실내 {tT:g} °C, v = {vT:.1f} m/s · L = 물 표면 → 필름 끝, 겹친 길이 = 60 − L)")
+        st.markdown("| 진동수 | L1 = 7λ/4 | 겹친 길이 | L2 = 5λ/4 | 겹친 길이 |\n|---|---|---|---|---|\n" + "\n".join(
+            f"| {fq} Hz | {700 * vT / (4 * fq):.1f} cm | {60 - 700 * vT / (4 * fq):.1f} cm "
+            f"| {500 * vT / (4 * fq):.1f} cm | {60 - 500 * vT / (4 * fq):.1f} cm |" for fq in (1150, 1200, 1250)))
+        st.caption("실측 L은 개구단 보정 때문에 이론값보다 3~4 cm 짧게 나오는 것이 정상이며, L1 − L2에서는 상쇄됩니다. "
+                   "예비 실험(1150 Hz): 겹친 길이 11 cm, 27 cm → L1 = 49 cm, L2 = 33 cm → λ = 0.32 m, v ≈ 368 m/s.")
 
 st.caption("사곡고등학교 역학과 에너지 · 시뮬레이션 및 실습 지원 포털")
