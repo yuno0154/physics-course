@@ -7,7 +7,6 @@
 - 평가지 Ⅱ(개별 서술형)는 이 페이지에서 다루지 않는다(종이 평가).
 - 학생 이름은 화면(세션)과 학생이 받는 파일에만 들어가며, 서버·저장소에는 저장하지 않는다.
 - 메뉴 노출 여부는 main_app.py 의 ASSESSMENT2_REPORT_OPEN 값으로 정한다.
-교사 코드: .streamlit/secrets.toml 의 teacher_code (없으면 DEFAULT_TEACHER_CODE)
 """
 import base64
 import io
@@ -39,7 +38,6 @@ REF_PAGES = [
     ("🎸 정상파와 악기 (3D 공명 실험실)", "/standing_wave_components", "관 속 정상파·공명 시뮬레이션"),
 ]
 
-DEFAULT_TEACHER_CODE = "sagok-physics"
 KST = ZoneInfo("Asia/Seoul")
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT_REG = os.path.join(HERE, "fonts", "NanumGothic.ttf")
@@ -75,10 +73,10 @@ Q = {
     "q3a": "① 측정한 평균값으로 소리의 파장과 속력을 구하시오. (식 → 대입 → 결과·단위)",
     "q3b": "② 이론값 v = 331 + 0.6t (m/s, t는 °C)로 실내 온도에서의 음속을 구하고, 측정값과의 오차율(%)을 구하시오.",
     "q4a": "① 측정한 L1을 λ/4의 홀수 배 중 가장 가까운 값 (2n − 1)λ/4와 비교하여 차이(Δ = (2n − 1)λ/4 − L1)를 구하시오. "
-           "이 차이가 생기는 까닭을 쓰고, "
-           "음속을 L1만으로 구하지 않고 두 공명 위치의 차로 구하면 좋은 까닭을 인과적으로 서술하시오.",
-    "q4b": "② 개구단 보정 외에 측정값에 영향을 준 요인을 한 가지 들고, 그 요인이 측정한 음속을 크게 하는지 "
-           "작게 하는지 근거와 함께 쓰시오.",
+           "각 공명 위치(L1, L2)에 이 차이가 생기는 까닭을 쓰고, 이 차이가 L1 − L2로 구한 음속에는 왜 영향을 주지 않는지"
+           "(음속을 L1만으로 구하지 않고 두 공명 위치의 차로 구하면 좋은 까닭)를 인과적으로 서술하시오.",
+    "q4b": "② 개구단 보정과 실내 온도(온도계 오차) 외에 이 실험에서 측정한 음속에 영향을 준 요인을 한 가지 들고, "
+           "그 요인이 L1 − L2(파장)를 어떻게 바꾸어 측정한 음속을 크게 하는지 작게 하는지 근거와 함께 쓰시오.",
     "q5": "여름철 햇빛을 받은 차량 실내 온도가 35 °C라면 차내 음속은 얼마인가? 같은 관과 같은 진동수로 실험하면 "
           "두 공명 위치 사이의 거리(L1 − L2)는 어떻게 달라지는지 까닭과 함께 쓰시오.",
 }
@@ -185,13 +183,6 @@ def num(k):
 
 def fmt(v, nd=3):
     return "" if v is None else f"{v:.{nd}f}"
-
-
-def teacher_code():
-    try:
-        return str(st.secrets["teacher_code"])
-    except Exception:
-        return DEFAULT_TEACHER_CODE
 
 
 def now_kst():
@@ -539,7 +530,7 @@ calc_block("c_err")
 sec(4, "오차의 물리적 원인 분석")
 qtext(Q["q4a"])
 calc_block("c_delta")
-st.text_area("4-① 까닭과 두 공명 위치의 차를 쓰는 까닭", key="q4a", height=150)
+st.text_area("4-① 차이가 생기는 까닭과 L1 − L2에서는 영향이 없는 까닭", key="q4a", height=150)
 qtext(Q["q4b"])
 st.text_area("4-②", key="q4b", height=130, label_visibility="collapsed")
 tip("요인만 쓰지 말고 <b>요인 → 측정값(L, λ, v)에 미친 영향 → 음속이 커지는지/작아지는지</b>를 이어서 씁니다.")
@@ -875,40 +866,5 @@ with st.container(border=True):
         c.link_button(label + " ↗", url, **FULL)
         c.caption(desc)
     tip("참고 페이지는 새 창으로 열립니다. 이 창은 닫지 마세요(작성한 내용이 사라질 수 있습니다).")
-
-# ════════════════════════════════════════════════════════════════════
-# 12. 교사용 확인 (학생 입력값 기준 계산)
-# ════════════════════════════════════════════════════════════════════
-with st.expander("🔒 교사용 확인"):
-    if st.text_input("교사 코드", type="password", key="a2_teacher") == teacher_code():
-        f = num("freq")
-        t = num("temp")
-        L1a, L2a, dLa = avgs
-        if f and dLa:
-            lam = 2 * dLa
-            v = f * lam
-            lines = [f"- 사용 진동수 f = **{f:g} Hz** · 평균 L1 − L2 = **{dLa:.4f} m**",
-                     f"- λ = 2(L1 − L2) ≈ **{lam:.4f} m** → v = fλ ≈ **{v:.1f} m/s**"]
-            if t is not None:
-                vth = 331 + 0.6 * t
-                lines.append(f"- 이론값 v = 331 + 0.6×{t:g} ≈ **{vth:.1f} m/s** → 오차율 ≈ **{abs(v - vth) / vth * 100:.2f} %**")
-            if L1a is not None:
-                k = max(1, round((L1a / (lam / 4) + 1) / 2))   # (2n − 1)λ/4 가 L1에 가장 가까운 n
-                q = (2 * k - 1) * lam / 4
-                lines.append(f"- L1에 가장 가까운 (2n − 1)λ/4: n = {k} → {q:.4f} m, 평균 L1 = {L1a:.4f} m "
-                             f"→ Δ ≈ **{q - L1a:.4f} m**")
-            v35 = 331 + 0.6 * 35
-            lines.append(f"- 35 °C: v = {v35:.1f} m/s → 같은 f에서 L1 − L2 = v/(2f) ≈ **{v35 / (2 * f):.4f} m**")
-            st.markdown("\n".join(lines))
-        else:
-            st.caption("측정 진동수와 L1·L2가 입력되면 기준 계산값이 표시됩니다.")
-        tT = t if t is not None else 20.0
-        vT = 331 + 0.6 * tT
-        st.markdown(f"**이론 공명 위치** (실내 {tT:g} °C, v = {vT:.1f} m/s · L = 물 표면 → 필름 끝, 겹친 길이 = 60 − L)")
-        st.markdown("| 진동수 | L1 = 7λ/4 | 겹친 길이 | L2 = 5λ/4 | 겹친 길이 |\n|---|---|---|---|---|\n" + "\n".join(
-            f"| {fq} Hz | {700 * vT / (4 * fq):.1f} cm | {60 - 700 * vT / (4 * fq):.1f} cm "
-            f"| {500 * vT / (4 * fq):.1f} cm | {60 - 500 * vT / (4 * fq):.1f} cm |" for fq in (1150, 1200, 1250)))
-        st.caption("실측 L은 개구단 보정 때문에 이론값보다 3~4 cm 짧게 나오는 것이 정상이며, L1 − L2에서는 상쇄됩니다. "
-                   "예비 실험(1150 Hz): 겹친 길이 11 cm, 27 cm → L1 = 49 cm, L2 = 33 cm → λ = 0.32 m, v ≈ 368 m/s.")
 
 st.caption("사곡고등학교 역학과 에너지 · 시뮬레이션 및 실습 지원 포털")
