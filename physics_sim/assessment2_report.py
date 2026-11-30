@@ -71,12 +71,14 @@ Q = {
     "q2b": "② 막힌 끝(물 표면)과 열린 끝(필름 끝)이 각각 배인지 마디인지 쓰고, 그 까닭을 매질(공기) 입자가 진동할 수 있는지로 설명하시오.",
     "q2c": "③ L1, L2를 파장 λ으로 나타내고, λ = 2(L1 − L2)임을 보이시오.",
     "q3a": "① 측정한 평균값으로 소리의 파장과 속력을 구하시오. (식 → 대입 → 결과·단위)",
-    "q3b": "② 이론값 v = 331 + 0.6t (m/s, t는 °C)로 실내 온도에서의 음속을 구하고, 측정값과의 오차율(%)을 구하시오.",
-    "q4a": "① 측정한 L1을 λ/4의 홀수 배 중 가장 가까운 값 (2n − 1)λ/4와 비교하여 차이(Δ = (2n − 1)λ/4 − L1)를 구하시오. "
-           "각 공명 위치(L1, L2)에 이 차이가 생기는 까닭을 쓰고, 이 차이가 L1 − L2로 구한 음속에는 왜 영향을 주지 않는지"
-           "(음속을 L1만으로 구하지 않고 두 공명 위치의 차로 구하면 좋은 까닭)를 인과적으로 서술하시오.",
-    "q4b": "② 개구단 보정과 실내 온도(온도계 오차) 외에 이 실험에서 측정한 음속에 영향을 준 요인을 한 가지 들고, "
-           "그 요인이 L1 − L2(파장)를 어떻게 바꾸어 측정한 음속을 크게 하는지 작게 하는지 근거와 함께 쓰시오.",
+    "q3b": "② 이론값 v = 331 + 0.6t (m/s, t는 °C)로 실내 온도에서의 음속을 구하고, 측정값과의 오차율(%)을 구하시오. "
+            "(오차율(%) = |측정값 − 이론값| ÷ 이론값 × 100)",
+    "q4a": "① 측정한 L1을 λ/4의 홀수 배 중 가장 가까운 값 (2n − 1)λ/4와 비교하여 다음에 답하시오.",
+    "q4a1": "(가) 차이 Δ = (2n − 1)λ/4 − L1을 구하시오.",
+    "q4a2": "(나) 각 공명 위치(L1, L2)에 이 차이가 생기는 까닭을 쓰시오.",
+    "q4a3": "(다) 이 차이가 L1 − L2로 구한 음속에는 영향을 주지 않는 까닭을 쓰시오.",
+    "q4b": "② 개구단 보정과 실내 온도 외에, 측정한 음속에 영향을 준 요인을 한 가지 쓰시오. "
+           "그 요인 때문에 음속이 크게 나오는지 작게 나오는지 근거와 함께 쓰시오.",
     "q5": "여름철 햇빛을 받은 차량 실내 온도가 35 °C라면 차내 음속은 얼마인가? 같은 관과 같은 진동수로 실험하면 "
           "두 공명 위치 사이의 거리(L1 − L2)는 어떻게 달라지는지 까닭과 함께 쓰시오.",
 }
@@ -98,7 +100,7 @@ SAVE_KEYS = (
     + [f"L{j}_{i}" for i in range(MAX_TRIALS) for j in (1, 2)]
     + ["draw_img_b64", "draw_img_name", "q2a_txt", "q2b", "q2c"]
     + [f"{k}_{s}" for k in CALC_ROWS for s, _ in CALC_STEPS]
-    + ["q4a", "q4b", "q5"]
+    + ["q4a", "q4a3", "q4b", "q5"]
 )
 
 # ════════════════════════════════════════════════════════════════════
@@ -130,6 +132,7 @@ st.markdown("""
 .sec .t { font-size:19px; font-weight:700; color:var(--navy); }
 .sec .s { font-size:13px; color:#6B7A8C; margin-left:auto; }
 .q { font-weight:600; margin:14px 0 4px 0; line-height:1.55; }
+.sq { font-weight:600; color:#1e3a5f; margin:12px 0 2px 14px; padding-left:8px; border-left:3px solid #9DB3C9; }
 .tip { font-size:13px; color:#5B6B7D; background:#F4F7FA; border-left:3px solid #9DB3C9;
        padding:6px 10px; border-radius:4px; margin:4px 0 8px 0; }
 .legend { font-size:13px; color:#5B6B7D; }
@@ -529,8 +532,18 @@ calc_block("c_err")
 # ════════════════════════════════════════════════════════════════════
 sec(4, "오차의 물리적 원인 분석")
 qtext(Q["q4a"])
+st.markdown(f"<div class='sq'>{Q['q4a1']}</div>", unsafe_allow_html=True)
+st.markdown("""<table class='score' style='max-width:620px;margin:4px 0 6px 14px;text-align:center'>
+<tr><th>진동수 (20 °C, v = 343 m/s)</th><th>λ = v/f</th><th>5λ/4 (L2와 비교)</th><th>7λ/4 (L1과 비교)</th></tr>
+<tr><td>1150 Hz</td><td>0.298 m</td><td>0.373 m</td><td>0.522 m</td></tr><tr><td>1200 Hz</td><td>0.286 m</td><td>0.357 m</td><td>0.500 m</td></tr><tr><td>1250 Hz</td><td>0.274 m</td><td>0.343 m</td><td>0.480 m</td></tr>
+</table>""", unsafe_allow_html=True)
+st.caption("이론 공명 위치(물 표면 → 필름 끝). 실내 온도가 다르면 v = 331 + 0.6t로 v가 달라지므로 값이 조금 달라집니다.")
 calc_block("c_delta")
-st.text_area("4-① 차이가 생기는 까닭과 L1 − L2에서는 영향이 없는 까닭", key="q4a", height=150)
+st.markdown(f"<div class='sq'>{Q['q4a2']}</div>", unsafe_allow_html=True)
+st.text_area("4-① (나)", key="q4a", height=110, label_visibility="collapsed")
+st.markdown(f"<div class='sq'>{Q['q4a3']}</div>", unsafe_allow_html=True)
+st.text_area("4-① (다)", key="q4a3", height=110, label_visibility="collapsed")
+st.markdown("<hr style='margin:18px 0 4px 0;border:none;border-top:1px dashed #9DB3C9'>", unsafe_allow_html=True)
 qtext(Q["q4b"])
 st.text_area("4-②", key="q4b", height=130, label_visibility="collapsed")
 tip("요인만 쓰지 말고 <b>요인 → 측정값(L, λ, v)에 미친 영향 → 음속이 커지는지/작아지는지</b>를 이어서 씁니다.")
@@ -562,7 +575,9 @@ checks = [
     ("2-②③ 경계 조건·λ 유도", filled("q2b", "q2c", min_len=10)),
     ("3-① 파장·속력", calc_done("c_lam") and calc_done("c_v")),
     ("3-② 이론값·오차율", calc_done("c_vth") and calc_done("c_err")),
-    ("4-① Δ·까닭", calc_done("c_delta") and filled("q4a", min_len=10)),
+    ("4-① (가) Δ", calc_done("c_delta")),
+    ("4-① (나) 차이가 생기는 까닭", filled("q4a", min_len=10)),
+    ("4-① (다) 음속에 영향 없는 까닭", filled("q4a3", min_len=10)),
     ("4-② 다른 요인", filled("q4b", min_len=10)),
     ("5. 35 °C 적용", calc_done("c_v35") and filled("q5", min_len=10)),
 ]
@@ -609,7 +624,10 @@ def report_blocks():
     B.append(("q", Q["q3a"])); B.append(calc(["c_lam", "c_v"]))
     B.append(("q", Q["q3b"])); B.append(calc(["c_vth", "c_err"]))
     B.append(("h", 4, "오차의 물리적 원인 분석"))
-    B.append(("q", Q["q4a"])); B.append(calc(["c_delta"])); B.append(("box", ss("q4a")))
+    B.append(("q", Q["q4a"]))
+    B.append(("q", Q["q4a1"])); B.append(calc(["c_delta"]))
+    B.append(("q", Q["q4a2"])); B.append(("box", ss("q4a")))
+    B.append(("q", Q["q4a3"])); B.append(("box", ss("q4a3")))
     B.append(("q", Q["q4b"])); B.append(("box", ss("q4b")))
     B.append(("h", 5, "차내 환경에 적용하기"))
     B.append(("q", Q["q5"])); B.append(calc(["c_v35"])); B.append(("box", ss("q5")))
