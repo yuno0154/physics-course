@@ -90,6 +90,7 @@ assessment2_guide_page = st.Page("physics_sim/assessment2_guide_components.py", 
 # False 여도 주소(/assessment2_report)로는 열 수 있음(교사 미리보기용). 메뉴 링크만 숨김.
 ASSESSMENT2_REPORT_OPEN = True
 assessment2_report_page = st.Page("physics_sim/assessment2_report.py", title="🧪 [수행2] 모둠 실험 보고서 (정상파 공명 음속)", url_path="assessment2_report")
+assessment2_slides_page = st.Page("physics_sim/assessment2_doppler_anc_sim.py", title="🔊 [수행2 슬라이드] 도플러 효과 · 능동 소음 제어(ANC)", url_path="assessment2_doppler_anc_slides")
 # [수행평가 반영으로 인한 임시 비활성화]
 # satellite_orbit_eval_page = st.Page("physics_sim/satellite_orbit_sim.py", title="🛰️ [수행연습] 포물선과 궤도 역학적 연결")
 # satellite_nasa_page = st.Page("physics_sim/satellite_orbit_sim_nasa.py", title="🛰️ [분석] NASA 실제 위성 궤도")
@@ -134,6 +135,7 @@ pg = st.navigation({
         submission_list_page,
         assessment2_guide_page,
         assessment2_report_page,
+        assessment2_slides_page,
         # satellite_orbit_eval_page,  # 수행평가 진행으로 임시 비활성화
         # satellite_nasa_page         # 수행평가 진행으로 임시 비활성화
     ],

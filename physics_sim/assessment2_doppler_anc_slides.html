@@ -1,0 +1,2585 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>탄성파와 소리 : 도플러 효과와 능동 소음 제어(ANC) — 수행평가 2</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+  :root {
+    --bg: #f4f6fa;
+    --surface: #ffffff;
+    --surface-soft: #f8fafc;
+    --ink: #0f172a;
+    --ink-sub: #475569;
+    --ink-muted: #64748b;
+    --line: #e2e8f0;
+    --line-strong: #cbd5e1;
+    --primary: #1d4ed8;
+    --primary-dark: #1e3a8a;
+    --primary-bg: #eff6ff;
+    --primary-border: #bfdbfe;
+    --accent: #dc2626;
+    --accent-bg: #fef2f2;
+    --accent-border: #fecaca;
+    --emerald: #059669;
+    --emerald-bg: #ecfdf5;
+    --emerald-border: #a7f3d0;
+    --amber: #d97706;
+    --amber-bg: #fffbeb;
+    --amber-border: #fde68a;
+    --violet: #6d28d9;
+    --violet-bg: #f5f3ff;
+    --violet-border: #ddd6fe;
+    --navy: #0f2942;
+    --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 8px 28px rgba(15, 23, 42, 0.08);
+    --radius: 16px;
+    --nav-h: 62px;
+    --top-h: 52px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: 'Noto Sans KR', 'Pretendard', 'Malgun Gothic', -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .mono {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── 상단 바 ── */
+  .topbar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: var(--top-h);
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    z-index: 40;
+    gap: 12px;
+  }
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .brand-pill {
+    background: var(--navy);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+    letter-spacing: 0.02em;
+  }
+  .topbar-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .icon-btn {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 10px;
+    padding: 6px 11px;
+    font-size: 12.5px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+  }
+  .icon-btn:hover {
+    background: var(--primary-bg);
+    border-color: var(--primary-border);
+    color: var(--primary);
+  }
+  .progress-track {
+    position: fixed;
+    top: var(--top-h);
+    left: 0; right: 0;
+    height: 3px;
+    background: var(--line);
+    z-index: 45;
+  }
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--primary), #38bdf8);
+    width: 10%;
+    transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* ── 슬라이드 무대 ── */
+  .deck {
+    position: fixed;
+    top: calc(var(--top-h) + 3px);
+    bottom: var(--nav-h);
+    left: 0; right: 0;
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: clamp(14px, 2.2vw, 28px) clamp(14px, 3vw, 40px);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(36px);
+    transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .slide.prev { transform: translateX(-36px); }
+  .slide.active {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(0);
+  }
+
+  .slide-inner {
+    width: 100%;
+    max-width: 1220px;
+    margin: auto 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* ── 슬라이드 헤더 ── */
+  .slide-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    border-bottom: 2px solid var(--line);
+    padding-bottom: 10px;
+  }
+  .slide-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--primary);
+    background: var(--primary-bg);
+    border: 1px solid var(--primary-border);
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 6px;
+  }
+  .slide-kicker.challenge {
+    color: var(--violet);
+    background: var(--violet-bg);
+    border-color: var(--violet-border);
+  }
+  .slide-kicker.anc {
+    color: var(--emerald);
+    background: var(--emerald-bg);
+    border-color: var(--emerald-border);
+  }
+  .slide-title {
+    font-size: clamp(20px, 2.6vw, 30px);
+    font-weight: 900;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+    line-height: 1.25;
+  }
+  .slide-badge-group {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .badge {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-sub);
+    white-space: nowrap;
+  }
+  .badge.pts { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+  .badge.basic { background: var(--primary-bg); border-color: var(--primary-border); color: var(--primary-dark); }
+  .badge.hard { background: var(--violet-bg); border-color: var(--violet-border); color: var(--violet); }
+
+  /* ── 2단 / 그리드 레이아웃 ── */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .grid-2-eq {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  /* ── 카드 ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    box-shadow: var(--shadow-sm);
+  }
+  .card-title {
+    font-size: 14.5px;
+    font-weight: 800;
+    color: var(--ink);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .card p, .card li {
+    font-size: 14px;
+    line-height: 1.68;
+    color: var(--ink-sub);
+  }
+  .card ul, .card ol {
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .callout {
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 13.5px;
+    line-height: 1.65;
+    border: 1px solid var(--line);
+    background: var(--surface-soft);
+  }
+  .callout.info { background: var(--primary-bg); border-color: var(--primary-border); color: #1e3a8a; }
+  .callout.warn { background: var(--amber-bg); border-color: var(--amber-border); color: #78350f; }
+  .callout.anc  { background: var(--emerald-bg); border-color: var(--emerald-border); color: #065f46; }
+  .callout.violet { background: var(--violet-bg); border-color: var(--violet-border); color: #4c1d95; }
+
+  /* ── 자료 수치 표 ── */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    margin-top: 8px;
+  }
+  .data-table th, .data-table td {
+    border: 1px solid var(--line);
+    padding: 8px 11px;
+    text-align: left;
+  }
+  .data-table th {
+    background: var(--surface-soft);
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .data-table td.num {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    color: var(--primary);
+    text-align: right;
+  }
+
+  /* ── 시뮬레이션 박스 ── */
+  .sim-box {
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--shadow-md);
+    display: flex;
+    flex-direction: column;
+  }
+  .sim-head {
+    background: linear-gradient(135deg, #0f2942 0%, #1e3a5f 100%);
+    color: #fff;
+    padding: 10px 15px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .sim-head-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .sim-head-tag {
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(255,255,255,0.14);
+    border: 1px solid rgba(255,255,255,0.25);
+    padding: 2px 8px;
+    border-radius: 999px;
+    color: #e2e8f0;
+  }
+  .sim-canvas-wrap {
+    position: relative;
+    background: #ffffff;
+    width: 100%;
+  }
+  .sim-canvas-wrap canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .sim-controls {
+    background: var(--surface-soft);
+    border-top: 1px solid var(--line);
+    padding: 11px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    align-items: center;
+  }
+  .ctrl-grp {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .ctrl-grp input[type="range"] {
+    width: 128px;
+    accent-color: var(--primary);
+    cursor: pointer;
+  }
+  .ctrl-val {
+    min-width: 56px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--primary);
+    background: var(--primary-bg);
+    padding: 2px 7px;
+    border-radius: 6px;
+    text-align: center;
+  }
+  .btn {
+    border: 1px solid var(--line-strong);
+    background: #fff;
+    color: var(--ink);
+    border-radius: 9px;
+    padding: 6px 11px;
+    font-size: 12.5px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.14s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .btn:hover { background: var(--primary-bg); border-color: var(--primary); color: var(--primary); }
+  .btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .btn.danger { border-color: var(--accent-border); color: var(--accent); background: var(--accent-bg); }
+  .btn.danger.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn.emerald { border-color: var(--emerald-border); color: var(--emerald); background: var(--emerald-bg); }
+  .btn.emerald.active { background: var(--emerald); color: #fff; border-color: var(--emerald); }
+
+  /* ── 표지 슬라이드 ── */
+  .hero {
+    background: linear-gradient(135deg, #0f2942 0%, #173a63 55%, #1d4ed8 100%);
+    color: #fff;
+    border-radius: 22px;
+    padding: clamp(24px, 4vw, 44px);
+    box-shadow: 0 18px 42px rgba(15, 41, 66, 0.22);
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    right: -60px; top: -60px;
+    width: 320px; height: 320px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.12);
+    box-shadow: 0 0 0 38px rgba(255,255,255,0.04), 0 0 0 80px rgba(255,255,255,0.03);
+    pointer-events: none;
+  }
+  .hero-kicker {
+    display: inline-block;
+    font-size: 12.5px;
+    font-weight: 800;
+    background: rgba(255,255,255,0.16);
+    border: 1px solid rgba(255,255,255,0.3);
+    padding: 5px 13px;
+    border-radius: 999px;
+    margin-bottom: 14px;
+    color: #fde68a;
+  }
+  .hero h1 {
+    font-size: clamp(26px, 4vw, 42px);
+    font-weight: 900;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+    margin-bottom: 12px;
+  }
+  .hero-sub {
+    font-size: clamp(14px, 1.5vw, 17px);
+    color: rgba(255,255,255,0.88);
+    max-width: 760px;
+    line-height: 1.65;
+    margin-bottom: 22px;
+  }
+  .rule-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .rule-pill {
+    background: rgba(15, 23, 42, 0.38);
+    border: 1px solid rgba(255,255,255,0.22);
+    color: #f8fafc;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 6px 12px;
+    border-radius: 10px;
+  }
+
+  /* ── 단계 스텝 카드 ── */
+  .step-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .step-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface-soft);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .step-item:hover { border-color: var(--primary-border); background: var(--primary-bg); }
+  .step-item.active { border-color: var(--primary); background: var(--primary-bg); box-shadow: 0 0 0 2px rgba(29,78,216,0.12); }
+  .step-num {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    background: var(--primary);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .step-text { font-size: 13.5px; line-height: 1.55; color: var(--ink); }
+
+  /* ── ANC 프로세스 플로우 ── */
+  .flow-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .flow-node {
+    background: var(--surface);
+    border: 2px solid var(--line);
+    border-radius: 14px;
+    padding: 12px 10px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+  }
+  .flow-node.active {
+    border-color: var(--emerald);
+    background: var(--emerald-bg);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(5, 150, 105, 0.15);
+  }
+  .flow-node .fn-step {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--emerald);
+    margin-bottom: 4px;
+  }
+  .flow-node .fn-title {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+  .flow-node .fn-prompt {
+    font-size: 12px;
+    color: var(--ink-muted);
+    line-height: 1.45;
+  }
+
+  /* ── 하단 네비게이션 ── */
+  .navbar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: var(--nav-h);
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    z-index: 40;
+    gap: 12px;
+  }
+  .nav-btn {
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 11px;
+    padding: 8px 16px;
+    font-size: 13.5px;
+    font-weight: 800;
+    font-family: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+  }
+  .nav-btn:hover:not(:disabled) { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .nav-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .nav-dots {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    overflow-x: auto;
+    padding: 4px;
+  }
+  .nav-dot {
+    width: 10px; height: 10px;
+    border-radius: 999px;
+    border: none;
+    background: var(--line-strong);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    padding: 0;
+    flex-shrink: 0;
+  }
+  .nav-dot.active {
+    width: 28px;
+    background: var(--primary);
+  }
+  .slide-counter {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-sub);
+    min-width: 54px;
+    text-align: center;
+  }
+
+  /* ── 목차 드로어 ── */
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.4);
+    z-index: 60;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+  .drawer {
+    position: fixed;
+    top: 0; right: 0; bottom: 0;
+    width: min(360px, 88vw);
+    background: var(--surface);
+    z-index: 65;
+    transform: translateX(100%);
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    display: flex;
+    flex-direction: column;
+    box-shadow: -10px 0 32px rgba(15, 23, 42, 0.15);
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer-head {
+    padding: 16px 18px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 800;
+    font-size: 15px;
+  }
+  .drawer-list {
+    padding: 12px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .toc-item {
+    text-align: left;
+    border: 1px solid var(--line);
+    background: var(--surface-soft);
+    border-radius: 11px;
+    padding: 10px 12px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.14s ease;
+  }
+  .toc-item:hover { border-color: var(--primary-border); background: var(--primary-bg); }
+  .toc-item.active { border-color: var(--primary); background: var(--primary-bg); }
+  .toc-item .toc-num { font-size: 11px; font-weight: 800; color: var(--primary); }
+  .toc-item .toc-name { font-size: 13.5px; font-weight: 700; color: var(--ink); margin-top: 2px; }
+
+  /* ── 체크리스트 ── */
+  .check-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--surface-soft);
+    font-size: 13.5px;
+    cursor: pointer;
+  }
+  .check-item input { margin-top: 3px; accent-color: var(--primary); transform: scale(1.15); }
+
+  /* ── 반응형 브레이크포인트 ── */
+  @media (max-width: 960px) {
+    .grid-2, .grid-2-eq { grid-template-columns: 1fr; }
+    .flow-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .slide { align-items: stretch; }
+    .slide-inner { margin: 0; }
+  }
+  @media (max-width: 640px) {
+    .topbar { padding: 0 12px; }
+    .topbar-title { display: none; }
+    .grid-3 { grid-template-columns: 1fr; }
+    .flow-grid { grid-template-columns: 1fr; }
+    .navbar { padding: 0 10px; }
+    .nav-btn span.lbl { display: none; }
+    .ctrl-grp input[type="range"] { width: 100px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 상단 헤더 -->
+<header class="topbar">
+  <div class="topbar-left">
+    <span class="brand-pill">역학과 에너지 · 수행평가 2</span>
+    <span class="topbar-title">탄성파와 소리 : 도플러 효과와 능동 소음 제어(ANC)</span>
+  </div>
+  <div class="topbar-right">
+    <button class="icon-btn" id="btnToc" title="슬라이드 목차">☰ 목차</button>
+    <button class="icon-btn" id="btnFull" title="전체화면 전환">⛶ 전체화면</button>
+  </div>
+</header>
+<div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+
+<!-- 슬라이드 덱 -->
+<main class="deck" id="deck">
+
+  <!-- ==================== SLIDE 1: 표지 ==================== -->
+  <section class="slide active" data-title="수행평가 2 개요">
+    <div class="slide-inner">
+      <div class="hero">
+        <div class="hero-kicker">역학과 에너지 · 개별 서술형 수행평가 (60점)</div>
+        <h1>탄성파와 소리 :<br>도플러 효과와 능동 소음 제어(ANC)</h1>
+        <p class="hero-sub">
+          자율주행 모빌리티 환경에서 <strong>긴급차량의 사이렌(도플러 효과)</strong>과
+          <strong>차내 능동 소음 제어(상쇄 간섭)</strong> 원리를 인터랙티브 시뮬레이션으로 직접 조작·관찰하며,
+          평가 문항의 핵심 물리 개념과 서술 전략을 탐구합니다.
+        </p>
+        <div class="rule-pills">
+          <span class="rule-pill">📝 개별 서술형 평가</span>
+          <span class="rule-pill">🚫 계산기·교과서·AI·모둠 상의 불가</span>
+          <span class="rule-pill">📐 계산: 식 → 값 대입 → 답과 단위</span>
+          <span class="rule-pill">🔊 음속 v = 340 m/s</span>
+        </div>
+      </div>
+
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-title">🚨 문항 1 · 긴급차량의 속력 구하기 <span class="badge pts" style="margin-left:auto">30점 (기본 24 · 도전 30)</span></div>
+          <ul>
+            <li><strong>1-① (기본)</strong> 파면 간격으로 관측 진동수의 식 세우기</li>
+            <li><strong>1-② (기본)</strong> 다가올 때·멀어질 때 측정 자료에 모델 적용 및 예측</li>
+            <li><strong>1-③ (도전)</strong> 도플러 효과를 이용한 경찰 속도 측정기(스피드건) 원리</li>
+          </ul>
+        </div>
+        <div class="card">
+          <div class="card-title">🎧 문항 2 · 능동 소음 제어(ANC) 원리 <span class="badge pts" style="margin-left:auto">30점 (기본 24 · 도전 30)</span></div>
+          <ul>
+            <li><strong>2-① (기본)</strong> 소음 그래프 분석(주기·진동수·파장)과 상쇄 간섭 파형 작도</li>
+            <li><strong>2-② (기본)</strong> ANC 소음 저감 단계별 과정과 뒷좌석 E₂ 경로차(+0.68 m) 판단</li>
+            <li><strong>2-③ (도전)</strong> ANC 활용 사례 및 고진동수·넓은 공간 제어의 한계</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout info">
+        💡 <strong>슬라이드 안내:</strong> 이 슬라이드에는 평가지의 실제 상황과 자료 수치가 포함되어 있으며, <strong>정답과 풀이는 표시되지 않습니다.</strong> 각 슬라이드의 시뮬레이션 슬라이더를 직접 움직여 원리를 눈으로 확인하고 스스로 식을 세워 계산해 보세요. (키보드 <code>←</code> / <code>→</code> 또는 하단 버튼으로 이동)
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 2: 문항 1 상황 + 도플러 파면 시뮬 ==================== -->
+  <section class="slide" data-title="문항 1 · 상황과 도플러 파면">
+    <div class="slide-inner">
+      <div class="slide-header">
+        <div>
+          <div class="slide-kicker">문항 1 · 긴급차량의 속력 구하기</div>
+          <h2 class="slide-title">[상황] 다가오는 긴급차량과 사이렌 파면</h2>
+        </div>
+        <div class="slide-badge-group">
+          <span class="badge pts">30점</span>
+          <span class="badge">음속 v = 340 m/s</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="card">
+            <div class="card-title">📋 평가 상황</div>
+            <p>
+              자율주행차가 정지선에 멈춰 있다. 뒤에서 긴급차량이 사이렌을 울리며 일정한 속력
+              <strong>v<sub>s</sub></strong>로 다가와 자율주행차 옆을 지나간다.
+              오른쪽 시뮬레이션은 긴급차량이 오른쪽(자율주행차 쪽)으로 움직이면서 한 주기 <strong>T</strong>마다 낸 소리의 파면을 보여 준다.
+            </p>
+          </div>
+          <div class="card">
+            <div class="card-title">📊 [자료 1] 마이크가 측정한 사이렌 소리의 진동수</div>
+            <table class="data-table">
+              <thead>
+                <tr><th>측정 항목</th><th style="text-align:right">측정값</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>사이렌의 원래 진동수 (f)</td><td class="num">720 Hz</td></tr>
+                <tr><td>긴급차량이 다가올 때</td><td class="num">765 Hz</td></tr>
+                <tr><td>긴급차량이 지나간 뒤 멀어질 때</td><td class="num">680 Hz</td></tr>
+                <tr><td>공기 중 소리의 속력 (v)</td><td class="num">340 m/s</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="callout warn">
+            🔍 <strong>관찰 포인트:</strong> 시뮬레이션에서 긴급차량의 속력 비율(v<sub>s</sub>/v)을 바꿀 때, 차량 <strong>앞쪽</strong>과 <strong>뒤쪽</strong>의 파면 간격이 어떻게 달라지는지 관찰해 보세요.
+          </div>
+        </div>
+
+        <div class="sim-box">
+          <div class="sim-head">
+            <span class="sim-head-title">🚨 인터랙티브 시뮬레이션 · 도플러 파면 관측</span>
+            <span class="sim-head-tag">실시간 파면 + 소리</span>
+          </div>
+          <div class="sim-canvas-wrap">
+            <canvas id="cvDoppler1" width="700" height="390"></canvas>
+          </div>
+          <div class="sim-controls">
+            <div class="ctrl-grp">
+              <span>속력 비율 (v<sub>s</sub>/v)</span>
+              <input type="range" id="s1Ratio" min="0" max="0.65" step="0.05" value="0.30">
+              <span class="ctrl-val" id="s1RatioVal">0.30 v</span>
+            </div>
+            <button class="btn active" id="s1Play">⏸ 일시정지</button>
+            <button class="btn" id="s1Reset">↺ 처음부터</button>
+            <button class="btn emerald" id="s1Audio">🔇 사이렌 소리 꺼짐</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 3: 문항 1-① 파면 간격과 식 유도 ==================== -->
+  <section class="slide" data-title="문항 1-① · 관측 진동수 식 세우기">
+    <div class="slide-inner">
+      <div class="slide-header">
+        <div>
+          <div class="slide-kicker">문항 1-① · 기본 문항</div>
+          <h2 class="slide-title">파면 간격으로 관측 진동수의 식 세우기</h2>
+        </div>
+        <div class="slide-badge-group">
+          <span class="badge basic">기본 문항</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="card">
+            <div class="card-title">❓ 문항 1-① 질문</div>
+            <ol>
+              <li><strong>(1)</strong> 앞쪽(자율주행차 쪽) 파면 간격은 뒤쪽과 비교해 어떠한가? 이를 근거로 앞쪽에서 들리는 소리의 <strong>파장</strong>과 <strong>진동수</strong>가 원래 값보다 커지는지 작아지는지 설명하시오.</li>
+              <li><strong>(2)</strong> 아래 순서에 따라 앞쪽의 파장 <strong>λ′</strong>과 진동수 <strong>f′</strong>을 구하는 식을 유도하시오.</li>
+            </ol>
+          </div>
+
+          <div class="step-list" id="s2Steps">
+            <div class="step-item active" data-step="1">
+              <div class="step-num">①</div>
+              <div class="step-text">한 주기 <strong>T</strong> 동안 소리가 앞으로 퍼져 나간 거리 나타내기</div>
+            </div>
+            <div class="step-item" data-step="2">
+              <div class="step-num">②</div>
+              <div class="step-text">같은 시간 <strong>T</strong> 동안 긴급차량이 앞으로 움직인 거리 나타내기</div>
+            </div>
+            <div class="step-item" data-step="3">
+              <div class="step-num">③</div>
+              <div class="step-text">앞쪽 파면 간격 <strong>λ′</strong>을 v, v<sub>s</sub>, T로 나타내기</div>
+            </div>
+            <div class="step-item" data-step="4">
+              <div class="step-num">④</div>
+              <div class="step-text"><strong>f′ = v / λ′</strong>에 대입하여 <strong>f′ = vf / (v − v<sub>s</sub>)</strong>임을 보이기</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sim-box">
+          <div class="sim-head">
+            <span class="sim-head-title">📐 1주기(T) 파면 이동 분해 시뮬레이터</span>
+            <span class="sim-head-tag">t = 0 → T 탐색</span>
+          </div>
+          <div class="sim-canvas-wrap">
+            <canvas id="cvDoppler2" width="700" height="390"></canvas>
+          </div>
+          <div class="sim-controls">
+            <div class="ctrl-grp">
+              <span>경과 시간 (t / T)</span>
+              <input type="range" id="s2Time" min="0" max="1" step="0.01" value="1">
+              <span class="ctrl-val" id="s2TimeVal">1.00 T</span>
+            </div>
+            <div class="ctrl-grp">
+              <span>차량 속력 (v<sub>s</sub>/v)</span>
+              <input type="range" id="s2Ratio" min="0" max="0.6" step="0.05" value="0.35">
+              <span class="ctrl-val" id="s2RatioVal">0.35 v</span>
+            </div>
+            <button class="btn" id="s2Anim">▶ 0→T 재생</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 4: 문항 1-② 모델 적용 및 예측 ==================== -->
+  <section class="slide" data-title="문항 1-② · 속력 산출과 예측">
+    <div class="slide-inner">
+      <div class="slide-header">
+        <div>
+          <div class="slide-kicker">문항 1-② · 기본 문항</div>
+          <h2 class="slide-title">모델을 새 상황에 적용하여 예측하기</h2>
+        </div>
+        <div class="slide-badge-group">
+          <span class="badge basic">기본 문항</span>
+          <span class="badge">식 → 값 대입 → 답과 단위</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="card">
+            <div class="card-title">❓ 문항 1-② 질문</div>
+            <p style="margin-bottom:8px;">자료 1의 측정값과 문항 1-①의 (2)에서 유도한 식을 이용하여 답하시오.</p>
+            <ol>
+              <li><strong>(1)</strong> 다가올 때의 측정값(<strong>765 Hz</strong>)을 이용하여 긴급차량의 속력을 <strong>m/s</strong> 단위로 구하시오.</li>
+              <li><strong>(2)</strong> (1)의 속력이 맞다면 <strong>멀어질 때</strong> 측정되는 진동수를 예측하시오. (식 → 값 대입 → 답과 단위)</li>
+            </ol>
+          </div>
+
+          <div class="card">
+            <div class="card-title">📌 주어진 자료 요약</div>
+            <table class="data-table">
+              <tbody>
+                <tr><th>음속 v</th><td class="num">340 m/s</td><th>원래 진동수 f</th><td class="num">720 Hz</td></tr>
+                <tr><th>다가올 때</th><td class="num">765 Hz</td><th>멀어질 때(실측)</th><td class="num">680 Hz</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="callout warn">
+            ✍️ <strong>서술 체크:</strong> 멀어질 때는 파면 간격이 원래보다 어떻게 변하는지 확인하고, 분모의 부호(<code>v − v<sub>s</sub></code> vs <code>v + v<sub>s</sub></code>)를 정확히 구분해 대입하세요. 예측값이 자료 1의 실측값과 일치하는지 스스로 검증해 봅시다!
+          </div>
+        </div>
+
+        <div class="sim-box">
+          <div class="sim-head">
+            <span class="sim-head-title">🧭 다가올 때 vs 멀어질 때 파면 비교기</span>
+            <span class="sim-head-tag">정성적 상대 비교</span>
+          </div>
+          <div class="sim-canvas-wrap">
+            <canvas id="cvDoppler3" width="700" height="390"></canvas>
+          </div>
+          <div class="sim-controls">
+            <button class="btn active" id="s3Approach">➡ 다가올 때 (접근)</button>
+            <button class="btn" id="s3Recede">⬅ 멀어질 때 (이탈)</button>
+            <div class="ctrl-grp">
+              <span>속력 크기</span>
+              <input type="range" id="s3Ratio" min="0" max="0.55" step="0.05" value="0.25">
+              <span class="ctrl-val" id="s3RatioVal">0.25 v</span>
+            </div>
+            <button class="btn" id="s3Play">⏸ 일시정지</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 5: 문항 1-③ 도전 스피드건 ==================== -->
+  <section class="slide" data-title="문항 1-③ · 스피드건 원리 (도전)">
+    <div class="slide-inner">
+      <div class="slide-header">
+        <div>
+          <div class="slide-kicker challenge">문항 1-③ · 도전 문항</div>
+          <h2 class="slide-title">도플러 효과를 이용한 속도 측정 장치 (스피드건)</h2>
+        </div>
+        <div class="slide-badge-group">
+          <span class="badge hard">도전 문항</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="card">
+            <div class="card-title">❓ 문항 1-③ 질문</div>
+            <p>
+              경찰의 속도 측정기(스피드건)는 달리는 차에 <strong>전파</strong>를 쏘고,
+              차에 <strong>반사되어 돌아온 전파의 진동수</strong>를 잰다.
+              이 장치가 차의 속력을 알아내는 원리를 문항 1-①, 1-②의 도플러 효과와 연결하여 설명하시오.
+            </p>
+          </div>
+
+          <div class="card">
+            <div class="card-title">🧠 사고 확장 질문 (직접 정리해 보기)</div>
+            <ul>
+              <li>스피드건이 쏜 전파를 <strong>달리는 차</strong>가 받을 때, 차는 어떤 역할을 하는가? (관측자 / 파원)</li>
+              <li>차가 전파를 <strong>반사하여 되돌려 보낼 때</strong>, 차는 어떤 역할을 하는가?</li>
+              <li>차가 빠를수록 돌아온 반사파의 진동수 변화(Δf)는 어떻게 달라지며, 이를 통해 속력을 어떻게 역산할 수 있을까?</li>
+            </ul>
+          </div>
+
+          <div class="callout violet">
+            💡 <strong>시뮬레이션 팁:</strong> 차량 속도를 <code>접근(+)</code> / <code>정지(0)</code> / <code>이탈(−)</code>로 바꾸며 송신파(파랑)와 반사파(빨강)의 파면 간격 차이를 비교해 보세요.
+          </div>
+        </div>
+
+        <div class="sim-box">
+          <div class="sim-head">
+            <span class="sim-head-title">📡 스피드건 전파 송신·반사 시뮬레이터</span>
+            <span class="sim-head-tag">송신파 vs 반사파</span>
+          </div>
+          <div class="sim-canvas-wrap">
+            <canvas id="cvRadar" width="700" height="390"></canvas>
+          </div>
+          <div class="sim-controls">
+            <div class="ctrl-grp">
+              <span>차량 속도</span>
+              <input type="range" id="s4Vel" min="-0.45" max="0.45" step="0.05" value="0.25">
+              <span class="ctrl-val" id="s4VelVal">접근 +0.25</span>
+            </div>
+            <button class="btn active" id="s4ShowTx">파란 송신파</button>
+            <button class="btn danger active" id="s4ShowRx">빨간 반사파</button>
+            <button class="btn" id="s4Play">⏸ 일시정지</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 6: 문항 2 상황 및 자료 2 ==================== -->
+  <section class="slide" data-title="문항 2 · ANC 상황과 자료 2">
+    <div class="slide-inner">
+      <div class="slide-header">
+        <div>
+          <div class="slide-kicker anc">문항 2 · 능동 소음 제어(ANC) 원리</div>
+          <h2 class="slide-title">[상황] 운전석에서 측정한 차내 소음과 차 안의 배치</h2>
+        </div>
+        <div class="slide-badge-group">
+          <span class="badge pts">30점</span>
+          <span class="badge">음속 v = 340 m/s</span>
+        </div>
+      </div>
+
+      <div class="callout anc">
+        <strong>[상황]</strong> 자동차 운전석 머리받이의 운전자 귀 가까이에 소음을 측정하는 마이크 <strong>E₁</strong>과 ANC 스피커 <strong>S</strong>가 있다.
+        ANC 시스템은 운전자의 귀 위치(<strong>E₁</strong>)에서 소음이 줄어들도록 스피커 <strong>S</strong>에서 소리를 낸다.
+        왼쪽 그래프 (가)는 E₁에서 측정한 엔진·도로 소음(소음원 <strong>N</strong>)의 압력 변화이고, 오른쪽 그림은 차 안을 위에서 본 모습이다. (소리의 속력 v = 340 m/s)
+      </div>
+
+      <div class="grid-2-eq">
+        <div class="card">
+          <div class="card-title">📈 [자료 2-좌] (가) 측정된 차내 소음 / (나) 스피커 S가 만들 소리</div>
+          <canvas id="cvAncRefGraph" width="600" height="340" style="width:100%;height:auto;display:block;"></canvas>
+          <p style="font-size:12.5px;color:var(--ink-muted);margin-top:6px;">※ 시간 축 단위는 <strong>ms</strong> (1 ms = 10⁻³ s). 그림 (나)는 평가 시간에 직접 그립니다.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">🚗 [자료 2-우] 차 안의 배치 (위에서 본 모습)</div>
+          <canvas id="cvAncCarRef" width="600" height="340" style="width:100%;height:auto;display:block;"></canvas>
+          <p style="font-size:12.5px;color:var(--ink-muted);margin-top:6px;">※ N: 엔진(소음원), E₁: 운전자 귀(마이크), S: ANC 스피커, E₂: 뒷좌석 승객 귀</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 7: 문항 2-① 소음 분석과 상쇄 간섭 ==================== -->
+  <section class="slide" data-title="문항 2-① · 소음 분석과 상쇄 간섭">
+    <div class="slide-inner">
+      <div class="slide-header">
+        <div>
+          <div class="slide-kicker anc">문항 2-① · 기본 문항</div>
+          <h2 class="slide-title">소음 분석과 상쇄 간섭</h2>
+        </div>
+        <div class="slide-badge-group">
+          <span class="badge basic">기본 문항</span>
+          <span class="badge">1 ms = 10⁻³ s</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="card">
+            <div class="card-title">❓ 문항 2-① 질문</div>
+            <ol>
+              <li><strong>(1)</strong> 그림 (가)에서 소음의 <strong>주기</strong>를 읽고, <strong>진동수(Hz)</strong>와 <strong>파장(m)</strong>을 구하시오. (식 → 값 대입 → 답과 단위)</li>
+              <li><strong>(2)</strong> 그림 (나)에 스피커 S가 내야 할 소리의 압력 변화를 그리시오. 그리고 운전자의 귀 위치(E₁)에서 소음과 S의 소리가 <strong>어떤 위상 관계</strong>로 만나며, 두 소리가 합쳐지면 <strong>진폭</strong>이 어떻게 되는지 설명하시오.</li>
+            </ol>
+          </div>
+
+          <div class="callout info">
+            🔬 <strong>직접 실험해 보기:</strong> 오른쪽 시뮬레이션에서 <strong>스피커 위상차(°)</strong>와 <strong>진폭 비율(%)</strong> 슬라이더를 조절하여, 아래쪽 <strong>합성파(E₁에서 들리는 소리)</strong>의 진폭이 0이 되는 조건을 찾아보세요!
+          </div>
+
+          <div class="callout warn">
+            🎧 <strong>소리 체험:</strong> ‘중첩 소리 켜기’를 누르고 위상차 슬라이더를 천천히 움직이면, 소리가 커졌다가 사라지는 상쇄 간섭을 귀로 직접 확인할 수 있습니다.
+          </div>
+        </div>
+
+        <div class="sim-box">
+          <div class="sim-head">
+            <span class="sim-head-title">🌊 파동 중첩 & 위상 제어 시뮬레이터</span>
+            <span class="sim-head-tag">소음파 + 스피커파 = 합성파</span>
+          </div>
+          <div class="sim-canvas-wrap">
+            <canvas id="cvAncWave" width="700" height="400"></canvas>
+          </div>
+          <div class="sim-controls">
+            <div class="ctrl-grp">
+              <span>위상차</span>
+              <input type="range" id="s6Phase" min="0" max="360" step="5" value="60">
+              <span class="ctrl-val" id="s6PhaseVal">60°</span>
+            </div>
+            <div class="ctrl-grp">
+              <span>스피커 진폭</span>
+              <input type="range" id="s6Amp" min="0" max="150" step="5" value="100">
+              <span class="ctrl-val" id="s6AmpVal">100%</span>
+            </div>
+            <button class="btn" id="s6Play">⏸ 일시정지</button>
+            <button class="btn emerald" id="s6Audio">🔇 중첩 소리 꺼짐</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 8: 문항 2-② (1) ANC 작동 과정 ==================== -->
+  <section class="slide" data-title="문항 2-②(1) · ANC 소음 저감 과정">
+    <div class="slide-inner">
+      <div class="slide-header">
+        <div>
+          <div class="slide-kicker anc">문항 2-② (1) · 기본 문항</div>
+          <h2 class="slide-title">ANC 시스템이 소음을 줄이는 단계별 인과 과정</h2>
+        </div>
+        <div class="slide-badge-group">
+          <span class="badge basic">기본 문항</span>
+          <span class="badge">인과적 서술</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">❓ 문항 2-② (1) 질문</div>
+        <p>
+          ANC 시스템이 소음을 줄이는 과정을 <strong>‘마이크가 소음을 측정한다 → … → 운전자가 조용하다고 느낀다’</strong>까지 단계별로 쓰시오.
+          각 단계에서 <strong>다음 단계가 일어나는 까닭</strong>이 드러나게 쓰시오.
+        </p>
+      </div>
+
+      <div class="flow-grid" id="ancFlowNodes">
+        <div class="flow-node active" data-stage="0">
+          <div class="fn-step">STEP 1</div>
+          <div class="fn-title">🎤 소음 측정</div>
+          <div class="fn-prompt">마이크 E₁이 무엇을 감지하고 기록하는가?</div>
+        </div>
+        <div class="flow-node" data-stage="1">
+          <div class="fn-step">STEP 2</div>
+          <div class="fn-title">🧠 신호 분석·생성</div>
+          <div class="fn-prompt">제어기는 어떤 파형의 신호를 만들어야 하는가?</div>
+        </div>
+        <div class="flow-node" data-stage="2">
+          <div class="fn-step">STEP 3</div>
+          <div class="fn-title">🔊 제어음 출력</div>
+          <div class="fn-prompt">스피커 S가 어떤 소리를 어디로 내보내는가?</div>
+        </div>
+        <div class="flow-node" data-stage="3">
+          <div class="fn-step">STEP 4</div>
+          <div class="fn-title">⚡ 중첩과 간섭</div>
+          <div class="fn-prompt">운전자 귀(E₁)에서 두 소리가 만나면?</div>
+        </div>
+        <div class="flow-node" data-stage="4">
+          <div class="fn-step">STEP 5</div>
+          <div class="fn-title">😌 소음 저감 체감</div>
+          <div class="fn-prompt">합성파의 무엇이 변해 조용히 느끼는가?</div>
+        </div>
+      </div>
+
+      <div class="sim-box">
+        <div class="sim-head">
+          <span class="sim-head-title">🔁 ANC 실시간 신호 흐름 시뮬레이터</span>
+          <span class="sim-head-tag">단계를 클릭해 흐름 확인</span>
+        </div>
+        <div class="sim-canvas-wrap">
+          <canvas id="cvAncFlow" width="1120" height="270"></canvas>
+        </div>
+        <div class="sim-controls">
+          <button class="btn emerald active" id="s7Auto">⏸ 자동 순환 중</button>
+          <button class="btn" id="s7Prev">◀ 이전 단계</button>
+          <button class="btn" id="s7Next">다음 단계 ▶</button>
+          <span style="margin-left:auto;font-size:12.5px;color:var(--ink-sub);font-weight:600;">※ 각 단계를 단순히 나열하지 말고 “~하므로 ~한다”로 연결해 서술하세요.</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 9: 문항 2-② (2) 뒷좌석 E2 경로차 ==================== -->
+  <section class="slide" data-title="문항 2-②(2) · 뒷좌석 E₂ 경로차">
+    <div class="slide-inner">
+      <div class="slide-header">
+        <div>
+          <div class="slide-kicker anc">문항 2-② (2) · 기본 문항</div>
+          <h2 class="slide-title">뒷좌석 E₂에서의 경로차(+0.68 m)와 간섭 판단</h2>
+        </div>
+        <div class="slide-badge-group">
+          <span class="badge basic">기본 문항</span>
+          <span class="badge">추가 경로차 = 0.68 m</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="card">
+            <div class="card-title">❓ 문항 2-② (2) 질문</div>
+            <p>
+              운전자의 귀 위치(<strong>E₁</strong>)에서는 소음과 S의 소리가 서로 상쇄된다.
+              뒷좌석 승객의 귀 위치(<strong>E₂</strong>)에서는 두 소리가 지나온 거리의 차이(경로차)가 E₁보다
+              <strong>0.68 m</strong> 더 크다.
+              <strong>E₂에서 소음이 줄어드는지 커지는지 판단</strong>하고,
+              <strong>0.68 m가 문항 2-①에서 구한 파장의 몇 배인지</strong>를 근거로 설명하시오.
+            </p>
+          </div>
+
+          <div class="callout warn">
+            🧩 <strong>핵심 추론 순서:</strong>
+            <ol style="margin-top:6px;padding-left:18px;">
+              <li>먼저 문항 2-①에서 구한 파장 <strong>λ</strong>를 떠올리기</li>
+              <li><strong>0.68 m ÷ λ</strong>가 어떤 비율(몇 λ)인지 계산하기</li>
+              <li>E₁에서는 이미 <strong>상쇄 상태</strong>였음을 기억하고, 경로차가 그 비율만큼 추가되면 두 파동의 위상 관계가 어떻게 바뀌는지 판단하기!</li>
+            </ol>
+          </div>
+
+          <div class="callout info">
+            🔬 <strong>시뮬레이션 탐구:</strong> 아래 슬라이더로 추가 경로차(<code>Δr / λ</code>)를 0부터 2λ까지 움직여 보며, E₁에서 상쇄되던 두 소리가 어떤 경로차에서 다시 커지거나 줄어드는지 확인해 보세요.
+          </div>
+        </div>
+
+        <div class="sim-box">
+          <div class="sim-head">
+            <span class="sim-head-title">📍 추가 경로차(Δr / λ)에 따른 간섭 변화 시뮬레이터</span>
+            <span class="sim-head-tag">E₁ 상쇄 기준</span>
+          </div>
+          <div class="sim-canvas-wrap">
+            <canvas id="cvPathDiff" width="700" height="400"></canvas>
+          </div>
+          <div class="sim-controls">
+            <div class="ctrl-grp">
+              <span>추가 경로차 (Δr / λ)</span>
+              <input type="range" id="s8Path" min="0" max="2" step="0.05" value="0.00">
+              <span class="ctrl-val" id="s8PathVal">0.00 λ</span>
+            </div>
+            <button class="btn" id="s8Play">⏸ 일시정지</button>
+            <button class="btn" id="s8Reset">↺ E₁ 기준(0 λ)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 10: 문항 2-③ 도전 활용과 한계 ==================== -->
+  <section class="slide" data-title="문항 2-③ · 활용과 한계 (도전)">
+    <div class="slide-inner">
+      <div class="slide-header">
+        <div>
+          <div class="slide-kicker challenge">문항 2-③ · 도전 문항</div>
+          <h2 class="slide-title">ANC 기술의 활용과 한계 (고진동수 · 넓은 공간)</h2>
+        </div>
+        <div class="slide-badge-group">
+          <span class="badge hard">도전 문항</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="card">
+            <div class="card-title">❓ 문항 2-③ 질문</div>
+            <p>
+              ANC 기술이 쓰이는 <strong>사례를 한 가지</strong> 쓰시오.
+              그리고 ANC가 <strong>진동수가 높은 소음</strong>이나 <strong>넓은 공간 전체</strong>의 소음을 줄이기 어려운 까닭을
+              <strong>파장</strong>과 관련지어 설명하시오.
+            </p>
+          </div>
+
+          <div class="card">
+            <div class="card-title">✅ 수행평가 작성 전 최종 자가 점검</div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <label class="check-item"><input type="checkbox"><span>모든 계산을 <strong>식 → 값 대입 → 답과 단위</strong> 순서로 적었는가?</span></label>
+              <label class="check-item"><input type="checkbox"><span>파원의 운동 → 파면 간격 → 파장 → 진동수 인과가 연결되었는가?</span></label>
+              <label class="check-item"><input type="checkbox"><span>ANC 과정과 E₂ 경로차 판단을 <strong>위상·파장</strong> 개념으로 근거 제시했는가?</span></label>
+              <label class="check-item"><input type="checkbox"><span>도전 문항(스피드건, ANC 한계)에 핵심 물리 원리를 연결했는가?</span></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="sim-box">
+          <div class="sim-head">
+            <span class="sim-head-title">🗺️ 진동수별 차내 정숙 영역(Quiet Zone) 2D 간섭장</span>
+            <span class="sim-head-tag">파랑=상쇄 / 빨강=보강</span>
+          </div>
+          <div class="sim-canvas-wrap">
+            <canvas id="cvQuietZone" width="700" height="390"></canvas>
+          </div>
+          <div class="sim-controls">
+            <div class="ctrl-grp">
+              <span>소음 진동수</span>
+              <input type="range" id="s9Freq" min="1" max="8" step="0.2" value="1.6">
+              <span class="ctrl-val" id="s9FreqVal">저주파</span>
+            </div>
+            <button class="btn active" id="s9Low">저진동수 (긴 파장)</button>
+            <button class="btn danger" id="s9High">고진동수 (짧은 파장)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- 하단 네비게이션 -->
+<footer class="navbar">
+  <button class="nav-btn" id="btnPrev">← <span class="lbl">이전</span></button>
+  <div class="nav-dots" id="navDots"></div>
+  <div style="display:flex;align-items:center;gap:10px;">
+    <span class="slide-counter" id="slideCounter">1 / 10</span>
+    <button class="nav-btn" id="btnNext"><span class="lbl">다음</span> →</button>
+  </div>
+</footer>
+
+<!-- 목차 드로어 -->
+<div class="drawer-backdrop" id="drawerBackdrop"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <span>📑 슬라이드 목차 (10)</span>
+    <button class="icon-btn" id="btnCloseDrawer">✕ 닫기</button>
+  </div>
+  <div class="drawer-list" id="tocList"></div>
+</aside>
+
+<script>
+(() => {
+  /* =========================================================
+     1. 슬라이드 덱 네비게이션 (키보드, 버튼, 스와이프, 목차, 전체화면)
+     ========================================================= */
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const total = slides.length;
+  let cur = 0;
+
+  const progressBar = document.getElementById('progressBar');
+  const navDots = document.getElementById('navDots');
+  const slideCounter = document.getElementById('slideCounter');
+  const btnPrev = document.getElementById('btnPrev');
+  const btnNext = document.getElementById('btnNext');
+  const tocList = document.getElementById('tocList');
+  const drawer = document.getElementById('drawer');
+  const drawerBackdrop = document.getElementById('drawerBackdrop');
+
+  // 점 네비게이션 & 목차 생성
+  slides.forEach((s, idx) => {
+    const dot = document.createElement('button');
+    dot.className = 'nav-dot' + (idx === 0 ? ' active' : '');
+    dot.title = `${idx + 1}. ${s.dataset.title || ''}`;
+    dot.addEventListener('click', () => goTo(idx));
+    navDots.appendChild(dot);
+
+    const item = document.createElement('button');
+    item.className = 'toc-item' + (idx === 0 ? ' active' : '');
+    item.innerHTML = `<div class="toc-num">SLIDE ${String(idx + 1).padStart(2, '0')}</div><div class="toc-name">${s.dataset.title || ''}</div>`;
+    item.addEventListener('click', () => { goTo(idx); closeDrawer(); });
+    tocList.appendChild(item);
+  });
+
+  function goTo(idx) {
+    if (idx < 0 || idx >= total || idx === cur) return;
+    // 슬라이드 이동 시 실행 중이던 오디오 자동 정지
+    stopAllAudio();
+    cur = idx;
+    slides.forEach((s, i) => {
+      s.classList.remove('active', 'prev');
+      if (i === cur) {
+        s.classList.add('active');
+        s.scrollTop = 0;
+      } else if (i < cur) {
+        s.classList.add('prev');
+      }
+    });
+    Array.from(navDots.children).forEach((d, i) => d.classList.toggle('active', i === cur));
+    Array.from(tocList.children).forEach((t, i) => t.classList.toggle('active', i === cur));
+    slideCounter.textContent = `${cur + 1} / ${total}`;
+    progressBar.style.width = `${((cur + 1) / total) * 100}%`;
+    btnPrev.disabled = cur === 0;
+    btnNext.disabled = cur === total - 1;
+    // 정적 캔버스 갱신
+    if (cur === 5) { drawAncRefGraph(); drawAncCarRef(); }
+    if (cur === 9) { drawQuietZone(); }
+  }
+
+  btnPrev.addEventListener('click', () => goTo(cur - 1));
+  btnNext.addEventListener('click', () => goTo(cur + 1));
+
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' && e.target.type === 'range') return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') goTo(cur + 1);
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') goTo(cur - 1);
+    else if (e.key === 'Escape') closeDrawer();
+  });
+
+  // 터치 스와이프 (슬라이더 조작 방해 방지)
+  let touchX = null, touchY = null;
+  document.getElementById('deck').addEventListener('touchstart', (e) => {
+    if (e.target.closest('input, button, canvas')) return;
+    touchX = e.touches[0].clientX;
+    touchY = e.touches[0].clientY;
+  }, { passive: true });
+  document.getElementById('deck').addEventListener('touchend', (e) => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    const dy = e.changedTouches[0].clientY - touchY;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx < 0) goTo(cur + 1);
+      else goTo(cur - 1);
+    }
+    touchX = touchY = null;
+  }, { passive: true });
+
+  function openDrawer() { drawer.classList.add('open'); drawerBackdrop.classList.add('open'); }
+  function closeDrawer() { drawer.classList.remove('open'); drawerBackdrop.classList.remove('open'); }
+  document.getElementById('btnToc').addEventListener('click', openDrawer);
+  document.getElementById('btnCloseDrawer').addEventListener('click', closeDrawer);
+  drawerBackdrop.addEventListener('click', closeDrawer);
+
+  document.getElementById('btnFull').addEventListener('click', () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  });
+
+  /* =========================================================
+     공통 오디오 관리 (Web Audio API)
+     ========================================================= */
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  let s1Osc = null, s1Gain = null, s1AudioOn = false;
+  let s6Osc1 = null, s6Osc2 = null, s6Gain1 = null, s6Gain2 = null, s6Delay = null, s6AudioOn = false;
+
+  function stopS1Audio() {
+    s1AudioOn = false;
+    if (s1Osc) { try { s1Osc.stop(); } catch {} s1Osc.disconnect(); s1Osc = null; }
+    if (s1Gain) { s1Gain.disconnect(); s1Gain = null; }
+    const b = document.getElementById('s1Audio');
+    if (b) { b.classList.remove('active'); b.textContent = '🔇 사이렌 소리 꺼짐'; }
+  }
+  function stopS6Audio() {
+    s6AudioOn = false;
+    [s6Osc1, s6Osc2, s6Gain1, s6Gain2, s6Delay].forEach(n => { if (n) { try { n.stop?.(); } catch {} n.disconnect(); } });
+    s6Osc1 = s6Osc2 = s6Gain1 = s6Gain2 = s6Delay = null;
+    const b = document.getElementById('s6Audio');
+    if (b) { b.classList.remove('active'); b.textContent = '🔇 중첩 소리 꺼짐'; }
+  }
+  function stopAllAudio() { stopS1Audio(); stopS6Audio(); }
+
+  /* =========================================================
+     유틸: 깔끔한 자동차 그리기
+     ========================================================= */
+  function drawCar(ctx, x, y, color, label, isEmergency = false) {
+    ctx.save();
+    ctx.translate(x, y);
+    // 차체
+    ctx.fillStyle = color;
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(-30, -14, 60, 24, 6);
+    ctx.fill();
+    ctx.stroke();
+    // 경광등
+    if (isEmergency) {
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.roundRect(-6, -20, 12, 6, 3);
+      ctx.fill();
+    }
+    // 바퀴
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(-16, 10, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(16, 10, 6, 0, Math.PI * 2); ctx.fill();
+    // 라벨
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '700 13px "Noto Sans KR", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, 0, -25);
+    ctx.restore();
+  }
+
+  /* =========================================================
+     SLIDE 2: 도플러 파면 시뮬레이터 (cvDoppler1)
+     ========================================================= */
+  const cv1 = document.getElementById('cvDoppler1');
+  const ctx1 = cv1.getContext('2d');
+  let s1Playing = true;
+  let s1Ratio = 0.30;
+  let s1CarX = 90;
+  const s1ObsX = 540;
+  const s1WaveSpeed = 140; // px/s
+  const s1EmitInterval = 0.42; // s
+  let s1EmitTimer = 0;
+  let s1Waves = [];
+
+  function resetS1() {
+    s1CarX = 75;
+    s1Waves = [];
+    s1EmitTimer = 0;
+  }
+
+  document.getElementById('s1Ratio').addEventListener('input', (e) => {
+    s1Ratio = parseFloat(e.target.value);
+    document.getElementById('s1RatioVal').textContent = `${s1Ratio.toFixed(2)} v`;
+  });
+  document.getElementById('s1Play').addEventListener('click', (e) => {
+    s1Playing = !s1Playing;
+    e.target.classList.toggle('active', s1Playing);
+    e.target.textContent = s1Playing ? '⏸ 일시정지' : '▶ 재생';
+  });
+  document.getElementById('s1Reset').addEventListener('click', resetS1);
+  document.getElementById('s1Audio').addEventListener('click', (e) => {
+    if (s1AudioOn) {
+      stopS1Audio();
+    } else {
+      const ac = ensureAudio();
+      s1Osc = ac.createOscillator();
+      s1Gain = ac.createGain();
+      s1Osc.type = 'triangle';
+      s1Osc.frequency.value = 440;
+      s1Gain.gain.value = 0.08;
+      s1Osc.connect(s1Gain).connect(ac.destination);
+      s1Osc.start();
+      s1AudioOn = true;
+      e.target.classList.add('active');
+      e.target.textContent = '🔊 사이렌 소리 켜짐';
+    }
+  });
+
+  function updateS1(dt) {
+    if (s1Playing) {
+      const vsPx = s1Ratio * s1WaveSpeed;
+      s1CarX += vsPx * dt;
+      if (s1CarX > cv1.width + 60) resetS1();
+      s1EmitTimer += dt;
+      if (s1EmitTimer >= s1EmitInterval) {
+        s1EmitTimer -= s1EmitInterval;
+        s1Waves.push({ x: s1CarX, y: 215, r: 2 });
+      }
+      s1Waves.forEach(w => { w.r += s1WaveSpeed * dt; });
+      s1Waves = s1Waves.filter(w => w.r < 760);
+
+      // 오디오 진동수 업데이트 (정성적 체험용 440Hz 기준)
+      if (s1AudioOn && s1Osc) {
+        const approaching = s1CarX < s1ObsX;
+        const factor = approaching ? (1 / (1 - s1Ratio)) : (1 / (1 + s1Ratio));
+        s1Osc.frequency.setTargetAtTime(440 * factor, audioCtx.currentTime, 0.05);
+      }
+    }
+
+    // 그리기
+    ctx1.clearRect(0, 0, cv1.width, cv1.height);
+    // 배경 안내 텍스트
+    ctx1.fillStyle = '#64748b';
+    ctx1.font = '700 13px "Noto Sans KR", sans-serif';
+    ctx1.textAlign = 'left';
+    ctx1.fillText('← 뒤쪽 (파면 간격 넓음)', 18, 28);
+    ctx1.textAlign = 'right';
+    ctx1.fillText('앞쪽 (파면 간격 좁음) →', cv1.width - 18, 28);
+
+    // 도로
+    ctx1.fillStyle = '#cbd5e1';
+    ctx1.fillRect(0, 222, cv1.width, 14);
+    ctx1.strokeStyle = '#94a3b8';
+    ctx1.setLineDash([12, 10]);
+    ctx1.beginPath(); ctx1.moveTo(0, 229); ctx1.lineTo(cv1.width, 229); ctx1.stroke();
+    ctx1.setLineDash([]);
+
+    // 파면
+    s1Waves.forEach((w) => {
+      const alpha = Math.max(0.12, 1 - w.r / 620);
+      ctx1.strokeStyle = `rgba(29, 78, 216, ${alpha})`;
+      ctx1.lineWidth = 2.2;
+      ctx1.beginPath();
+      ctx1.arc(w.x, w.y, w.r, 0, Math.PI * 2);
+      ctx1.stroke();
+    });
+
+    // 속도 화살표
+    if (s1Ratio > 0.01) {
+      const arrowLen = 28 + s1Ratio * 60;
+      ctx1.strokeStyle = '#dc2626';
+      ctx1.fillStyle = '#dc2626';
+      ctx1.lineWidth = 3;
+      ctx1.beginPath();
+      ctx1.moveTo(s1CarX + 34, 198);
+      ctx1.lineTo(s1CarX + 34 + arrowLen, 198);
+      ctx1.stroke();
+      ctx1.beginPath();
+      ctx1.moveTo(s1CarX + 34 + arrowLen + 8, 198);
+      ctx1.lineTo(s1CarX + 34 + arrowLen - 2, 192);
+      ctx1.lineTo(s1CarX + 34 + arrowLen - 2, 204);
+      ctx1.closePath();
+      ctx1.fill();
+      ctx1.font = 'italic 700 14px "Noto Sans KR", sans-serif';
+      ctx1.textAlign = 'center';
+      ctx1.fillText('vs', s1CarX + 34 + arrowLen / 2, 189);
+    }
+
+    // 차량 2대
+    drawCar(ctx1, s1CarX, 215, '#fecaca', '긴급차량', true);
+    drawCar(ctx1, s1ObsX, 215, '#bfdbfe', '자율주행차(마이크)', false);
+
+    // 하단 상태 표시
+    const approaching = s1CarX < s1ObsX;
+    ctx1.fillStyle = approaching ? '#eff6ff' : '#fef2f2';
+    ctx1.strokeStyle = approaching ? '#93c5fd' : '#fca5a5';
+    ctx1.lineWidth = 1.5;
+    ctx1.beginPath();
+    ctx1.roundRect(16, 336, cv1.width - 32, 40, 10);
+    ctx1.fill(); ctx1.stroke();
+
+    ctx1.fillStyle = approaching ? '#1e3a8a' : '#991b1b';
+    ctx1.font = '700 13.5px "Noto Sans KR", sans-serif';
+    ctx1.textAlign = 'center';
+    const msg = s1Ratio === 0
+      ? '긴급차량 정지 상태: 앞쪽과 뒤쪽의 파면 간격이 같습니다 (원래 파장 λ, 원래 진동수 f)'
+      : approaching
+        ? '다가오는 중: 자율주행차 쪽 파면 간격이 좁아져 원래보다 높은 진동수로 관측됩니다'
+        : '지나간 뒤 멀어지는 중: 뒤쪽 파면 간격이 넓어져 원래보다 낮은 진동수로 관측됩니다';
+    ctx1.fillText(msg, cv1.width / 2, 361);
+  }
+
+  /* =========================================================
+     SLIDE 3: 1주기 T 파면 분해 (cvDoppler2)
+     ========================================================= */
+  const cv2 = document.getElementById('cvDoppler2');
+  const ctx2 = cv2.getContext('2d');
+  let s2Time = 1.0, s2Ratio = 0.35, s2Step = 1, s2Animating = false;
+
+  document.getElementById('s2Time').addEventListener('input', (e) => {
+    s2Animating = false;
+    s2Time = parseFloat(e.target.value);
+    document.getElementById('s2TimeVal').textContent = `${s2Time.toFixed(2)} T`;
+  });
+  document.getElementById('s2Ratio').addEventListener('input', (e) => {
+    s2Ratio = parseFloat(e.target.value);
+    document.getElementById('s2RatioVal').textContent = `${s2Ratio.toFixed(2)} v`;
+  });
+  document.getElementById('s2Anim').addEventListener('click', () => {
+    s2Time = 0;
+    s2Animating = true;
+  });
+  document.querySelectorAll('#s2Steps .step-item').forEach(el => {
+    el.addEventListener('click', () => {
+      document.querySelectorAll('#s2Steps .step-item').forEach(x => x.classList.remove('active'));
+      el.classList.add('active');
+      s2Step = parseInt(el.dataset.step, 10);
+      s2Time = 1.0;
+      document.getElementById('s2Time').value = 1;
+      document.getElementById('s2TimeVal').textContent = '1.00 T';
+    });
+  });
+
+  function drawDimArrow(ctx, x1, x2, y, color, label, above = true) {
+    if (Math.abs(x2 - x1) < 4) return;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+    // 끝점 틱
+    ctx.beginPath(); ctx.moveTo(x1, y - 6); ctx.lineTo(x1, y + 6); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y - 6); ctx.lineTo(x2, y + 6); ctx.stroke();
+    ctx.font = '800 13.5px "Noto Sans KR", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, (x1 + x2) / 2, above ? y - 9 : y + 19);
+    ctx.restore();
+  }
+
+  function updateS2(dt) {
+    if (s2Animating) {
+      s2Time += dt * 0.45;
+      if (s2Time >= 1) { s2Time = 1; s2Animating = false; }
+      document.getElementById('s2Time').value = s2Time.toFixed(2);
+      document.getElementById('s2TimeVal').textContent = `${s2Time.toFixed(2)} T`;
+    }
+
+    ctx2.clearRect(0, 0, cv2.width, cv2.height);
+    const ox = 250, oy = 185;
+    const R = 210 * s2Time; // v * t
+    const dx = 210 * s2Ratio * s2Time; // vs * t
+
+    // 도로
+    ctx2.fillStyle = '#e2e8f0';
+    ctx2.fillRect(0, oy + 8, cv2.width, 10);
+
+    // t=0 출발점 표시
+    ctx2.strokeStyle = '#94a3b8';
+    ctx2.setLineDash([5, 5]);
+    ctx2.beginPath(); ctx2.moveTo(ox, 45); ctx2.lineTo(ox, 335); ctx2.stroke();
+    ctx2.setLineDash([]);
+    ctx2.fillStyle = '#64748b';
+    ctx2.font = '700 12px "Noto Sans KR", sans-serif';
+    ctx2.textAlign = 'center';
+    ctx2.fillText('t = 0 출발점', ox, 38);
+
+    // 1번째 파면 (t=0 방출)
+    if (R > 2) {
+      ctx2.strokeStyle = '#1d4ed8';
+      ctx2.lineWidth = 2.8;
+      ctx2.beginPath();
+      ctx2.arc(ox, oy, R, 0, Math.PI * 2);
+      ctx2.stroke();
+    }
+
+    // 파면 앞끝 점선
+    const frontX = ox + R;
+    const carX = ox + dx;
+    if (s2Time > 0.05) {
+      ctx2.strokeStyle = 'rgba(29,78,216,0.4)';
+      ctx2.setLineDash([4, 4]);
+      ctx2.beginPath(); ctx2.moveTo(frontX, oy); ctx2.lineTo(frontX, 335); ctx2.stroke();
+      ctx2.strokeStyle = 'rgba(220,38,38,0.4)';
+      ctx2.beginPath(); ctx2.moveTo(carX, oy); ctx2.lineTo(carX, 335); ctx2.stroke();
+      ctx2.setLineDash([]);
+    }
+
+    // t=T 시점 새 파면 중심 점
+    if (s2Time > 0.96) {
+      ctx2.strokeStyle = '#059669';
+      ctx2.lineWidth = 2.5;
+      ctx2.beginPath();
+      ctx2.arc(carX, oy, 8, 0, Math.PI * 2);
+      ctx2.stroke();
+    }
+
+    // 차량
+    drawCar(ctx2, carX, oy, '#fecaca', '긴급차량', true);
+
+    // 거리 치수선 (단계별 강조)
+    const show1 = s2Step >= 1;
+    const show2 = s2Step >= 2;
+    const show3 = s2Step >= 3;
+
+    if (show1 && R > 15) {
+      drawDimArrow(ctx2, ox, frontX, 265, '#1d4ed8', '① 소리가 퍼진 거리 = ?', true);
+    }
+    if (show2 && dx > 12) {
+      drawDimArrow(ctx2, ox, carX, 305, '#dc2626', '② 차가 이동한 거리 = ?', false);
+    }
+    if (show3 && (frontX - carX) > 15) {
+      drawDimArrow(ctx2, carX, frontX, 305, '#059669', '③ 앞쪽 파면 간격 λ′ = ?', false);
+    }
+
+    // 4단계 힌트 배지
+    if (s2Step === 4) {
+      ctx2.fillStyle = '#eff6ff';
+      ctx2.strokeStyle = '#93c5fd';
+      ctx2.lineWidth = 1.5;
+      ctx2.beginPath();
+      ctx2.roundRect(450, 26, 232, 54, 10);
+      ctx2.fill(); ctx2.stroke();
+      ctx2.fillStyle = '#1e3a8a';
+      ctx2.font = '800 13px "Noto Sans KR", sans-serif';
+      ctx2.textAlign = 'center';
+      ctx2.fillText('④ f′ = v / λ′ 에 대입!', 566, 49);
+      ctx2.font = '600 12px "Noto Sans KR", sans-serif';
+      ctx2.fillText('(T = 1/f 관계를 활용해 정리)', 566, 69);
+    }
+  }
+
+  /* =========================================================
+     SLIDE 4: 다가올 때 vs 멀어질 때 비교 (cvDoppler3)
+     ========================================================= */
+  const cv3 = document.getElementById('cvDoppler3');
+  const ctx3 = cv3.getContext('2d');
+  let s3Mode = 'approach';
+  let s3Ratio = 0.25;
+  let s3Playing = true;
+  let s3Phase = 0;
+
+  document.getElementById('s3Approach').addEventListener('click', (e) => {
+    s3Mode = 'approach';
+    e.target.classList.add('active');
+    document.getElementById('s3Recede').classList.remove('active');
+  });
+  document.getElementById('s3Recede').addEventListener('click', (e) => {
+    s3Mode = 'recede';
+    e.target.classList.add('active');
+    document.getElementById('s3Approach').classList.remove('active');
+  });
+  document.getElementById('s3Ratio').addEventListener('input', (e) => {
+    s3Ratio = parseFloat(e.target.value);
+    document.getElementById('s3RatioVal').textContent = `${s3Ratio.toFixed(2)} v`;
+  });
+  document.getElementById('s3Play').addEventListener('click', (e) => {
+    s3Playing = !s3Playing;
+    e.target.textContent = s3Playing ? '⏸ 일시정지' : '▶ 재생';
+  });
+
+  function updateS3(dt) {
+    if (s3Playing) s3Phase += dt * 1.4;
+    ctx3.clearRect(0, 0, cv3.width, cv3.height);
+
+    // 상단 비교: 원래 파장(정지) vs 현재 상황
+    const baseLambda = 64;
+    const obsLambda = s3Mode === 'approach' ? baseLambda * (1 - s3Ratio) : baseLambda * (1 + s3Ratio);
+    const relFreq = s3Mode === 'approach' ? (1 / (1 - s3Ratio)) : (1 / (1 + s3Ratio));
+
+    // 도로 1 (비교 기준: 정지)
+    ctx3.fillStyle = '#64748b';
+    ctx3.font = '700 13px "Noto Sans KR", sans-serif';
+    ctx3.textAlign = 'left';
+    ctx3.fillText('기준 · 정지 상태 (원래 파장 λ, 원래 진동수 f)', 20, 34);
+    ctx3.strokeStyle = '#94a3b8';
+    ctx3.lineWidth = 2;
+    for (let x = 110 + ((s3Phase * baseLambda) % baseLambda); x < 580; x += baseLambda) {
+      ctx3.beginPath();
+      ctx3.arc(x, 82, 26, -0.7, 0.7);
+      ctx3.stroke();
+    }
+    ctx3.fillStyle = '#e2e8f0';
+    ctx3.fillRect(590, 62, 86, 40);
+    ctx3.fillStyle = '#334155';
+    ctx3.font = '700 12px "Noto Sans KR", sans-serif';
+    ctx3.textAlign = 'center';
+    ctx3.fillText('마이크', 633, 86);
+
+    // 구분선
+    ctx3.strokeStyle = '#e2e8f0';
+    ctx3.beginPath(); ctx3.moveTo(20, 128); ctx3.lineTo(680, 128); ctx3.stroke();
+
+    // 도로 2 (현재 모드)
+    const isApp = s3Mode === 'approach';
+    const col = isApp ? '#1d4ed8' : '#dc2626';
+    ctx3.fillStyle = col;
+    ctx3.font = '800 14px "Noto Sans KR", sans-serif';
+    ctx3.textAlign = 'left';
+    ctx3.fillText(
+      isApp ? '다가올 때 (접근) → 파면 압축 (파장 감소, 진동수 증가)' : '멀어질 때 (이탈) → 파면 팽창 (파장 증가, 진동수 감소)',
+      20, 158
+    );
+
+    ctx3.strokeStyle = col;
+    ctx3.lineWidth = 2.6;
+    const speedPx = baseLambda * 1.0; // 음속 일정!
+    const offset = (s3Phase * speedPx) % obsLambda;
+    for (let x = 110 + offset; x < 580; x += obsLambda) {
+      ctx3.beginPath();
+      ctx3.arc(x, 215, 34, -0.75, 0.75);
+      ctx3.stroke();
+    }
+    // 파장 표시
+    if (110 + offset + obsLambda < 560) {
+      drawDimArrow(ctx3, 110 + offset, 110 + offset + obsLambda, 265, col, isApp ? 'λ′ < λ' : 'λ″ > λ', false);
+    }
+
+    drawCar(ctx3, 62, 215, '#fecaca', isApp ? '긴급차 →' : '← 긴급차', true);
+    drawCar(ctx3, 630, 215, '#bfdbfe', '자율주행차', false);
+
+    // 하단 정성 게이지 (정답 수치 없이 상대 비율만)
+    ctx3.fillStyle = '#f8fafc';
+    ctx3.strokeStyle = '#cbd5e1';
+    ctx3.lineWidth = 1.5;
+    ctx3.beginPath(); ctx3.roundRect(20, 305, 660, 68, 12); ctx3.fill(); ctx3.stroke();
+
+    ctx3.fillStyle = '#334155';
+    ctx3.font = '700 13px "Noto Sans KR", sans-serif';
+    ctx3.textAlign = 'left';
+    ctx3.fillText('관측 진동수 상대 수준 (원래 진동수 f 대비)', 36, 330);
+
+    // 게이지 바
+    const bx = 36, by = 344, bw = 628, bh = 16;
+    ctx3.fillStyle = '#e2e8f0';
+    ctx3.beginPath(); ctx3.roundRect(bx, by, bw, bh, 8); ctx3.fill();
+    // 중앙 기준선 (f)
+    const midX = bx + bw * 0.45;
+    ctx3.strokeStyle = '#0f172a';
+    ctx3.lineWidth = 2;
+    ctx3.beginPath(); ctx3.moveTo(midX, by - 4); ctx3.lineTo(midX, by + bh + 4); ctx3.stroke();
+    // 현재 막대
+    const norm = Math.max(0.08, Math.min(0.96, 0.45 + (relFreq - 1) * 0.65));
+    ctx3.fillStyle = col;
+    ctx3.beginPath(); ctx3.roundRect(bx, by, bw * norm, bh, 8); ctx3.fill();
+    ctx3.fillStyle = '#0f172a';
+    ctx3.font = '700 11.5px "Noto Sans KR", sans-serif';
+    ctx3.textAlign = 'center';
+    ctx3.fillText('원래 f', midX, by - 7);
+  }
+
+  /* =========================================================
+     SLIDE 5: 스피드건 시뮬레이터 (cvRadar)
+     ========================================================= */
+  const cv4 = document.getElementById('cvRadar');
+  const ctx4 = cv4.getContext('2d');
+  let s4Vel = 0.25, s4ShowTx = true, s4ShowRx = true, s4Playing = true, s4T = 0;
+
+  document.getElementById('s4Vel').addEventListener('input', (e) => {
+    s4Vel = parseFloat(e.target.value);
+    const lbl = s4Vel > 0 ? `접근 +${s4Vel.toFixed(2)}` : s4Vel < 0 ? `이탈 ${s4Vel.toFixed(2)}` : '정지 0.00';
+    document.getElementById('s4VelVal').textContent = lbl;
+  });
+  document.getElementById('s4ShowTx').addEventListener('click', (e) => {
+    s4ShowTx = !s4ShowTx; e.target.classList.toggle('active', s4ShowTx);
+  });
+  document.getElementById('s4ShowRx').addEventListener('click', (e) => {
+    s4ShowRx = !s4ShowRx; e.target.classList.toggle('active', s4ShowRx);
+  });
+  document.getElementById('s4Play').addEventListener('click', (e) => {
+    s4Playing = !s4Playing; e.target.textContent = s4Playing ? '⏸ 일시정지' : '▶ 재생';
+  });
+
+  function updateS4(dt) {
+    if (s4Playing) s4T += dt;
+    ctx4.clearRect(0, 0, cv4.width, cv4.height);
+
+    const gunX = 88, cy = 195;
+    // 차량 왕복 위치 (시각적 이동)
+    const carBase = 530;
+    const carX = carBase - Math.sin(s4T * 0.7) * (s4Vel * 110);
+
+    // 도로
+    ctx4.fillStyle = '#e2e8f0';
+    ctx4.fillRect(0, cy + 12, cv4.width, 12);
+
+    // 송신파 (파랑, 오른쪽 진행)
+    const lamTx = 58;
+    const cPx = 140;
+    if (s4ShowTx) {
+      ctx4.strokeStyle = 'rgba(29, 78, 216, 0.75)';
+      ctx4.lineWidth = 2.4;
+      const off = (s4T * cPx) % lamTx;
+      for (let x = gunX + 20 + off; x < carX - 24; x += lamTx) {
+        ctx4.beginPath();
+        ctx4.arc(x - 16, cy - 18, 34, -0.6, 0.6);
+        ctx4.stroke();
+      }
+    }
+
+    // 반사파 (빨강, 왼쪽 진행, 2중 도플러 반영)
+    const factor2 = (1 - s4Vel) / (1 + s4Vel); // 접근(s4Vel>0)이면 파장 더 짧아짐!
+    const lamRx = Math.max(18, lamTx * factor2);
+    if (s4ShowRx) {
+      ctx4.strokeStyle = 'rgba(220, 38, 38, 0.85)';
+      ctx4.lineWidth = 2.6;
+      const off = (s4T * cPx) % lamRx;
+      for (let x = carX - 28 - off; x > gunX + 18; x -= lamRx) {
+        ctx4.beginPath();
+        ctx4.arc(x + 16, cy + 16, 34, Math.PI - 0.6, Math.PI + 0.6);
+        ctx4.stroke();
+      }
+    }
+
+    // 스피드건 아이콘
+    ctx4.fillStyle = '#0f2942';
+    ctx4.beginPath(); ctx4.roundRect(38, cy - 22, 52, 30, 6); ctx4.fill();
+    ctx4.fillStyle = '#38bdf8';
+    ctx4.fillRect(88, cy - 16, 10, 18);
+    ctx4.fillStyle = '#0f172a';
+    ctx4.font = '800 13px "Noto Sans KR", sans-serif';
+    ctx4.textAlign = 'center';
+    ctx4.fillText('스피드건', 66, cy - 30);
+
+    // 달리는 차
+    drawCar(ctx4, carX, cy, '#fed7aa', s4Vel > 0 ? '← 접근하는 차' : s4Vel < 0 ? '멀어지는 차 →' : '정지한 차', false);
+
+    // 범례 및 파장 비교 박스
+    ctx4.fillStyle = '#f8fafc';
+    ctx4.strokeStyle = '#cbd5e1';
+    ctx4.lineWidth = 1.5;
+    ctx4.beginPath(); ctx4.roundRect(20, 295, 660, 78, 12); ctx4.fill(); ctx4.stroke();
+
+    ctx4.font = '700 13px "Noto Sans KR", sans-serif';
+    ctx4.textAlign = 'left';
+    ctx4.fillStyle = '#1d4ed8';
+    ctx4.fillText('● 송신 전파 (일정한 진동수 f₀, 일정한 파장 λ₀)', 38, 323);
+    ctx4.fillStyle = '#dc2626';
+    const rxDesc = s4Vel > 0
+      ? '● 반사 전파: 차가 다가오므로 반사파 파장이 더 촘촘해짐 (진동수 증가)'
+      : s4Vel < 0
+        ? '● 반사 전파: 차가 멀어지므로 반사파 파장이 더 넓어짐 (진동수 감소)'
+        : '● 반사 전파: 차가 정지해 있으므로 송신파와 파장·진동수가 동일함';
+    ctx4.fillText(rxDesc, 38, 353);
+  }
+
+  /* =========================================================
+     SLIDE 6: 자료 2 정밀 재현 (cvAncRefGraph, cvAncCarRef)
+     ========================================================= */
+  function drawAncRefGraph() {
+    const cv = document.getElementById('cvAncRefGraph');
+    if (!cv) return;
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, cv.width, cv.height);
+
+    function drawAxis(yMid, title, withWave) {
+      const x0 = 58, x1 = 565, amp = 48;
+      // 제목
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 14px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(title, x1, yMid - amp - 12);
+
+      // 격자 (1ms 간격)
+      const pxPerMs = (x1 - x0 - 15) / 12.5;
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      for (let m = 1; m <= 12; m++) {
+        const gx = x0 + m * pxPerMs;
+        ctx.beginPath(); ctx.moveTo(gx, yMid - amp - 4); ctx.lineTo(gx, yMid + amp + 4); ctx.stroke();
+      }
+      // 상하 점선
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(x0, yMid - amp); ctx.lineTo(x1 - 12, yMid - amp); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x0, yMid + amp); ctx.lineTo(x1 - 12, yMid + amp); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 축
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(x0, yMid + amp + 14); ctx.lineTo(x0, yMid - amp - 14); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x0, yMid); ctx.lineTo(x1, yMid); ctx.stroke();
+      // 화살표
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.moveTo(x0, yMid - amp - 18); ctx.lineTo(x0 - 5, yMid - amp - 9); ctx.lineTo(x0 + 5, yMid - amp - 9); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x1 + 5, yMid); ctx.lineTo(x1 - 4, yMid - 5); ctx.lineTo(x1 - 4, yMid + 5); ctx.closePath(); ctx.fill();
+
+      // 라벨
+      ctx.font = '700 12.5px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('압력', 26, yMid - 4);
+      ctx.fillText('변화', 26, yMid + 13);
+      ctx.textAlign = 'right';
+      ctx.fillText('시간(ms)', x1, yMid - 10);
+
+      // 눈금 숫자 (2, 4, 6, 8, 10, 12)
+      ctx.font = '600 12px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      for (let m = 2; m <= 12; m += 2) {
+        ctx.fillText(String(m), x0 + m * pxPerMs, yMid + 17);
+      }
+
+      // 사인파 (주기 4 ms: sin(2*pi*t/4))
+      if (withWave) {
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        for (let t = 0; t <= 12.4; t += 0.05) {
+          const px = x0 + t * pxPerMs;
+          const py = yMid - amp * Math.sin((2 * Math.PI * t) / 4);
+          if (t === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 13px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('(평가 시간에 직접 작도하는 영역)', (x0 + x1) / 2, yMid - 20);
+      }
+    }
+
+    drawAxis(88, '(가) 운전석에서 측정한 차내 소음', true);
+    drawAxis(252, '(나) ANC 스피커가 만들 소리', false);
+  }
+
+  function drawAncCarRef() {
+    const cv = document.getElementById('cvAncCarRef');
+    if (!cv) return;
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, cv.width, cv.height);
+
+    // 타이어
+    ctx.fillStyle = '#334155';
+    [[115, 22], [415, 22], [115, 274], [415, 274]].forEach(([x, y]) => {
+      ctx.beginPath(); ctx.roundRect(x, y, 76, 16, 5); ctx.fill();
+    });
+
+    // 차체 외곽
+    ctx.fillStyle = '#eff4fa';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(35, 36, 530, 240, 56); ctx.fill(); ctx.stroke();
+
+    // 앞/뒤 유리
+    ctx.fillStyle = '#bfdbfe';
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.roundRect(160, 52, 42, 208, 12); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(500, 62, 32, 188, 10); ctx.fill(); ctx.stroke();
+
+    // 엔진 N
+    ctx.fillStyle = '#64748b';
+    ctx.beginPath(); ctx.roundRect(56, 104, 84, 96, 10); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = '900 28px "Noto Sans KR", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('N', 98, 162);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '700 13px "Noto Sans KR", sans-serif';
+    ctx.fillText('엔진(소음원)', 98, 220);
+
+    // 좌석들
+    ctx.fillStyle = '#cbd5e1';
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 1.6;
+    // 조수석
+    ctx.beginPath(); ctx.roundRect(248, 60, 74, 72, 8); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(322, 66, 14, 60, 4); ctx.fill(); ctx.stroke();
+    // 운전석
+    ctx.beginPath(); ctx.roundRect(248, 174, 74, 76, 8); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(322, 180, 14, 64, 4); ctx.fill(); ctx.stroke();
+    // 핸들
+    ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.ellipse(225, 212, 7, 26, 0, 0, Math.PI * 2); ctx.stroke();
+    // 뒷좌석
+    ctx.fillStyle = '#cbd5e1'; ctx.strokeStyle = '#475569'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.roundRect(396, 56, 74, 198, 8); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(470, 66, 14, 60, 4); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(470, 186, 14, 60, 4); ctx.fill(); ctx.stroke();
+
+    // 운전자 머리 & E1 & S
+    ctx.fillStyle = '#f3c69f'; ctx.strokeStyle = '#7c4a21'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(302, 214, 21, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // 마이크 E1 (노랑)
+    ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#1e293b';
+    ctx.beginPath(); ctx.arc(328, 194, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // 스피커 S (빨강)
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(321, 224, 14, 16);
+
+    ctx.fillStyle = '#0f172a'; ctx.font = '800 17px "Noto Sans KR", sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('E₁', 348, 194);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillText('S', 348, 240);
+
+    // 뒷좌석 승객 머리 & E2
+    ctx.fillStyle = '#f3c69f'; ctx.strokeStyle = '#7c4a21'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(452, 98, 21, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#1e293b';
+    ctx.beginPath(); ctx.arc(477, 79, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#0f172a'; ctx.font = '800 17px "Noto Sans KR", sans-serif';
+    ctx.fillText('E₂', 488, 118);
+
+    // 하단 범례
+    ctx.font = '700 12.5px "Noto Sans KR", sans-serif';
+    ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(54, 318, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#0f172a'; ctx.fillText('마이크', 66, 323);
+
+    ctx.fillStyle = '#dc2626'; ctx.fillRect(130, 311, 13, 13);
+    ctx.fillStyle = '#0f172a'; ctx.fillText('ANC 스피커', 149, 323);
+
+    ctx.fillStyle = '#f3c69f'; ctx.strokeStyle = '#7c4a21';
+    ctx.beginPath(); ctx.arc(246, 318, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#0f172a'; ctx.fillText('사람의 머리', 260, 323);
+
+    ctx.fillStyle = '#475569'; ctx.textAlign = 'right';
+    ctx.fillText('← 진행 방향', 562, 323);
+  }
+
+  /* =========================================================
+     SLIDE 7: 파동 중첩 & 위상 제어 (cvAncWave)
+     ========================================================= */
+  const cv6 = document.getElementById('cvAncWave');
+  const ctx6 = cv6.getContext('2d');
+  let s6PhaseDeg = 60, s6AmpPct = 100, s6Playing = true, s6T = 0;
+
+  function updateS6AudioParams() {
+    if (!s6AudioOn || !audioCtx) return;
+    const f = 220; // 체험용 저주파 사인파
+    const delaySec = (s6PhaseDeg / 360) / f;
+    s6Delay.delayTime.setTargetAtTime(delaySec, audioCtx.currentTime, 0.02);
+    s6Gain2.gain.setTargetAtTime(0.09 * (s6AmpPct / 100), audioCtx.currentTime, 0.02);
+  }
+
+  document.getElementById('s6Phase').addEventListener('input', (e) => {
+    s6PhaseDeg = parseInt(e.target.value, 10);
+    document.getElementById('s6PhaseVal').textContent = `${s6PhaseDeg}°`;
+    updateS6AudioParams();
+  });
+  document.getElementById('s6Amp').addEventListener('input', (e) => {
+    s6AmpPct = parseInt(e.target.value, 10);
+    document.getElementById('s6AmpVal').textContent = `${s6AmpPct}%`;
+    updateS6AudioParams();
+  });
+  document.getElementById('s6Play').addEventListener('click', (e) => {
+    s6Playing = !s6Playing;
+    e.target.textContent = s6Playing ? '⏸ 일시정지' : '▶ 재생';
+  });
+  document.getElementById('s6Audio').addEventListener('click', (e) => {
+    if (s6AudioOn) {
+      stopS6Audio();
+    } else {
+      const ac = ensureAudio();
+      const f = 220;
+      s6Osc1 = ac.createOscillator();
+      s6Osc2 = ac.createOscillator();
+      s6Gain1 = ac.createGain();
+      s6Gain2 = ac.createGain();
+      s6Delay = ac.createDelay(0.1);
+      s6Osc1.type = 'sine'; s6Osc2.type = 'sine';
+      s6Osc1.frequency.value = f; s6Osc2.frequency.value = f;
+      s6Gain1.gain.value = 0.09;
+      s6Gain2.gain.value = 0.09 * (s6AmpPct / 100);
+      s6Delay.delayTime.value = (s6PhaseDeg / 360) / f;
+      s6Osc1.connect(s6Gain1).connect(ac.destination);
+      s6Osc2.connect(s6Delay).connect(s6Gain2).connect(ac.destination);
+      const now = ac.currentTime;
+      s6Osc1.start(now); s6Osc2.start(now);
+      s6AudioOn = true;
+      e.target.classList.add('active');
+      e.target.textContent = '🔊 중첩 소리 켜짐';
+    }
+  });
+
+  function updateS6(dt) {
+    if (s6Playing) s6T += dt * 2.2;
+    ctx6.clearRect(0, 0, cv6.width, cv6.height);
+
+    const x0 = 42, x1 = 665, w = x1 - x0;
+    const rad = (s6PhaseDeg * Math.PI) / 180;
+    const a2 = s6AmpPct / 100;
+    const resAmp = Math.sqrt(1 + a2 * a2 + 2 * a2 * Math.cos(rad));
+
+    function drawTrack(yMid, label, color, fn, ampPx = 38) {
+      // 축
+      ctx6.strokeStyle = '#cbd5e1';
+      ctx6.lineWidth = 1.4;
+      ctx6.beginPath(); ctx6.moveTo(x0, yMid); ctx6.lineTo(x1, yMid); ctx6.stroke();
+      ctx6.fillStyle = color;
+      ctx6.font = '800 13px "Noto Sans KR", sans-serif';
+      ctx6.textAlign = 'left';
+      ctx6.fillText(label, x0, yMid - ampPx - 8);
+
+      ctx6.strokeStyle = color;
+      ctx6.lineWidth = 2.8;
+      ctx6.beginPath();
+      for (let i = 0; i <= 260; i++) {
+        const u = i / 260;
+        const px = x0 + u * w;
+        const val = fn(u * 3 * Math.PI * 2 - s6T);
+        const py = yMid - val * ampPx;
+        if (i === 0) ctx6.moveTo(px, py);
+        else ctx6.lineTo(px, py);
+      }
+      ctx6.stroke();
+    }
+
+    drawTrack(74, '① 차내 소음 (소음원 N)', '#475569', (th) => Math.sin(th), 34);
+    drawTrack(186, `② ANC 스피커 출력음 (위상차 ${s6PhaseDeg}°, 진폭 ${s6AmpPct}%)`, '#dc2626', (th) => a2 * Math.sin(th + rad), 34);
+    const resCol = resAmp < 0.15 ? '#059669' : resAmp > 1.5 ? '#b91c1c' : '#1d4ed8';
+    drawTrack(304, `③ E₁에서 합쳐진 소리 (합성 진폭 = 소음의 ${Math.round(resAmp * 100)}%)`, resCol, (th) => Math.sin(th) + a2 * Math.sin(th + rad), 34);
+
+    // 우측 상단 합성 진폭 상태 배지
+    const statusText = resAmp < 0.12 ? '✨ 완전 상쇄 (진폭 ≈ 0)' : resAmp < 0.7 ? '🔉 소음 감소 (부분 상쇄)' : resAmp > 1.3 ? '🔊 소음 증폭 (보강)' : '〰️ 중첩 진행 중';
+    ctx6.fillStyle = resAmp < 0.12 ? '#ecfdf5' : '#f1f5f9';
+    ctx6.strokeStyle = resCol;
+    ctx6.lineWidth = 1.5;
+    ctx6.beginPath(); ctx6.roundRect(455, 242, 210, 28, 8); ctx6.fill(); ctx6.stroke();
+    ctx6.fillStyle = resCol;
+    ctx6.font = '800 12.5px "Noto Sans KR", sans-serif';
+    ctx6.textAlign = 'center';
+    ctx6.fillText(statusText, 560, 261);
+  }
+
+  /* =========================================================
+     SLIDE 8: ANC 신호 흐름 시뮬레이터 (cvAncFlow)
+     ========================================================= */
+  const cv7 = document.getElementById('cvAncFlow');
+  const ctx7 = cv7.getContext('2d');
+  let s7Stage = 0, s7Auto = true, s7Timer = 0, s7AnimT = 0;
+
+  function setS7Stage(st) {
+    s7Stage = ((st % 5) + 5) % 5;
+    document.querySelectorAll('#ancFlowNodes .flow-node').forEach((n, i) => n.classList.toggle('active', i === s7Stage));
+  }
+  document.querySelectorAll('#ancFlowNodes .flow-node').forEach(n => {
+    n.addEventListener('click', () => {
+      s7Auto = false;
+      document.getElementById('s7Auto').classList.remove('active');
+      document.getElementById('s7Auto').textContent = '▶ 자동 순환';
+      setS7Stage(parseInt(n.dataset.stage, 10));
+    });
+  });
+  document.getElementById('s7Auto').addEventListener('click', (e) => {
+    s7Auto = !s7Auto;
+    e.target.classList.toggle('active', s7Auto);
+    e.target.textContent = s7Auto ? '⏸ 자동 순환 중' : '▶ 자동 순환';
+  });
+  document.getElementById('s7Prev').addEventListener('click', () => { s7Auto = false; setS7Stage(s7Stage - 1); });
+  document.getElementById('s7Next').addEventListener('click', () => { s7Auto = false; setS7Stage(s7Stage + 1); });
+
+  function updateS7(dt) {
+    s7AnimT += dt;
+    if (s7Auto) {
+      s7Timer += dt;
+      if (s7Timer > 2.4) { s7Timer = 0; setS7Stage(s7Stage + 1); }
+    }
+
+    ctx7.clearRect(0, 0, cv7.width, cv7.height);
+    const nodes = [
+      { x: 100, y: 125, title: '엔진 소음원 N', icon: '⚙️', col: '#475569' },
+      { x: 325, y: 125, title: '마이크 E₁', icon: '🎤', col: '#d97706' },
+      { x: 560, y: 125, title: 'ANC 제어기', icon: '🧠', col: '#1d4ed8' },
+      { x: 795, y: 125, title: '스피커 S', icon: '🔊', col: '#dc2626' },
+      { x: 1015, y: 125, title: '운전자 귀 E₁', icon: '👂', col: '#059669' }
+    ];
+
+    // 연결선 및 이동 펄스
+    for (let i = 0; i < nodes.length - 1; i++) {
+      const a = nodes[i], b = nodes[i + 1];
+      const activeEdge = (i === s7Stage - 1) || (s7Stage === 0 && i === 0);
+      ctx7.strokeStyle = activeEdge ? '#059669' : '#cbd5e1';
+      ctx7.lineWidth = activeEdge ? 4 : 2.5;
+      ctx7.beginPath(); ctx7.moveTo(a.x + 56, a.y); ctx7.lineTo(b.x - 56, b.y); ctx7.stroke();
+
+      // 화살표
+      ctx7.fillStyle = activeEdge ? '#059669' : '#94a3b8';
+      ctx7.beginPath();
+      ctx7.moveTo(b.x - 54, b.y);
+      ctx7.lineTo(b.x - 66, b.y - 7);
+      ctx7.lineTo(b.x - 66, b.y + 7);
+      ctx7.closePath(); ctx7.fill();
+
+      // 움직이는 신호 점
+      if (activeEdge) {
+        const u = (s7AnimT * 1.1) % 1;
+        const px = (a.x + 56) + u * ((b.x - 62) - (a.x + 56));
+        ctx7.fillStyle = '#10b981';
+        ctx7.beginPath(); ctx7.arc(px, a.y, 7, 0, Math.PI * 2); ctx7.fill();
+      }
+    }
+
+    // 소음원 → 귀 직접 경로(상단 아크)
+    ctx7.strokeStyle = 'rgba(100,116,139,0.45)';
+    ctx7.setLineDash([7, 6]);
+    ctx7.lineWidth = 2.2;
+    ctx7.beginPath();
+    ctx7.moveTo(nodes[0].x, 65);
+    ctx7.quadraticCurveTo(560, 12, nodes[4].x, 65);
+    ctx7.stroke();
+    ctx7.setLineDash([]);
+    ctx7.fillStyle = '#64748b';
+    ctx7.font = '700 12.5px "Noto Sans KR", sans-serif';
+    ctx7.textAlign = 'center';
+    ctx7.fillText('차내로 유입되는 원래 소음 파동', 560, 32);
+
+    // 노드 박스
+    nodes.forEach((n, i) => {
+      const isHi = i === s7Stage || (s7Stage === 0 && i === 1);
+      ctx7.fillStyle = isHi ? '#ecfdf5' : '#ffffff';
+      ctx7.strokeStyle = isHi ? '#059669' : '#cbd5e1';
+      ctx7.lineWidth = isHi ? 3 : 1.8;
+      ctx7.beginPath(); ctx7.roundRect(n.x - 56, n.y - 42, 112, 84, 14); ctx7.fill(); ctx7.stroke();
+
+      ctx7.font = '26px sans-serif';
+      ctx7.textAlign = 'center';
+      ctx7.fillText(n.icon, n.x, n.y - 4);
+      ctx7.fillStyle = '#0f172a';
+      ctx7.font = '800 13px "Noto Sans KR", sans-serif';
+      ctx7.fillText(n.title, n.x, n.y + 26);
+    });
+
+    // 하단 현재 단계 질문 배너
+    const prompts = [
+      'STEP 1 · 마이크(E₁)는 운전자 귀로 들어오는 소음의 어떤 물리량(진폭·주기·위상)을 측정하는가?',
+      'STEP 2 · 제어기는 측정된 소음과 비교해 어떤 특성을 가진 전기 신호를 만들어 내는가?',
+      'STEP 3 · 스피커(S)는 제어기의 신호를 받아 어떤 소리를 어디로 출력하는가?',
+      'STEP 4 · 운전자 귀(E₁) 위치에서 원래 소음과 스피커의 소리가 만나 어떤 현상이 일어나는가?',
+      'STEP 5 · 그 결과 합성된 소리의 진폭(세기)이 어떻게 변해 운전자가 조용하다고 느끼는가?'
+    ];
+    ctx7.fillStyle = '#f8fafc';
+    ctx7.strokeStyle = '#a7f3d0';
+    ctx7.lineWidth = 1.6;
+    ctx7.beginPath(); ctx7.roundRect(24, 200, cv7.width - 48, 50, 12); ctx7.fill(); ctx7.stroke();
+    ctx7.fillStyle = '#065f46';
+    ctx7.font = '700 14.5px "Noto Sans KR", sans-serif';
+    ctx7.textAlign = 'center';
+    ctx7.fillText(prompts[s7Stage], cv7.width / 2, 230);
+  }
+
+  /* =========================================================
+     SLIDE 9: 추가 경로차(Δr/λ) 간섭 시뮬레이터 (cvPathDiff)
+     ========================================================= */
+  const cv8 = document.getElementById('cvPathDiff');
+  const ctx8 = cv8.getContext('2d');
+  let s8Path = 0.0, s8Playing = true, s8T = 0;
+
+  document.getElementById('s8Path').addEventListener('input', (e) => {
+    s8Path = parseFloat(e.target.value);
+    document.getElementById('s8PathVal').textContent = `${s8Path.toFixed(2)} λ`;
+  });
+  document.getElementById('s8Play').addEventListener('click', (e) => {
+    s8Playing = !s8Playing; e.target.textContent = s8Playing ? '⏸ 일시정지' : '▶ 재생';
+  });
+  document.getElementById('s8Reset').addEventListener('click', () => {
+    s8Path = 0;
+    document.getElementById('s8Path').value = 0;
+    document.getElementById('s8PathVal').textContent = '0.00 λ';
+  });
+
+  function updateS8(dt) {
+    if (s8Playing) s8T += dt * 2.2;
+    ctx8.clearRect(0, 0, cv8.width, cv8.height);
+
+    // E1에서 이미 반대위상(π)이므로, 추가 경로차 Δr/λ가 생기면 총 위상차 = π + 2π*(Δr/λ)
+    const totalPhi = Math.PI + 2 * Math.PI * s8Path;
+    const resAmp = Math.abs(2 * Math.cos(totalPhi / 2)); // 0 ~ 2
+
+    const x0 = 42, x1 = 665, w = x1 - x0;
+    function drawW(yMid, title, col, fn) {
+      ctx8.strokeStyle = '#cbd5e1'; ctx8.lineWidth = 1.3;
+      ctx8.beginPath(); ctx8.moveTo(x0, yMid); ctx8.lineTo(x1, yMid); ctx8.stroke();
+      ctx8.fillStyle = col; ctx8.font = '800 13px "Noto Sans KR", sans-serif'; ctx8.textAlign = 'left';
+      ctx8.fillText(title, x0, yMid - 40);
+      ctx8.strokeStyle = col; ctx8.lineWidth = 2.6;
+      ctx8.beginPath();
+      for (let i = 0; i <= 240; i++) {
+        const u = i / 240;
+        const px = x0 + u * w;
+        const py = yMid - fn(u * 3 * Math.PI * 2 - s8T) * 32;
+        if (i === 0) ctx8.moveTo(px, py); else ctx8.lineTo(px, py);
+      }
+      ctx8.stroke();
+    }
+
+    drawW(72, '① 원래 소음파', '#475569', (th) => Math.sin(th));
+    drawW(184, `② ANC 스피커파 (E₁ 반대위상 + 추가 경로차 ${s8Path.toFixed(2)} λ)`, '#dc2626', (th) => Math.sin(th + totalPhi));
+
+    const resCol = resAmp < 0.2 ? '#059669' : resAmp > 1.6 ? '#dc2626' : '#1d4ed8';
+    drawW(304, `③ 해당 위치에서의 합성 소음 (합성 진폭 = 소음의 ${Math.round(resAmp * 100)}%)`, resCol, (th) => Math.sin(th) + Math.sin(th + totalPhi));
+
+    // 판정 배지
+    const badge = resAmp < 0.2 ? '🔇 상쇄 간섭 (소음 최소화)' : resAmp > 1.7 ? '🔊 보강 간섭 (소음 증폭!)' : '〰️ 중간 간섭 상태';
+    ctx8.fillStyle = resAmp < 0.2 ? '#ecfdf5' : resAmp > 1.7 ? '#fef2f2' : '#eff6ff';
+    ctx8.strokeStyle = resCol; ctx8.lineWidth = 1.6;
+    ctx8.beginPath(); ctx8.roundRect(455, 240, 210, 28, 8); ctx8.fill(); ctx8.stroke();
+    ctx8.fillStyle = resCol; ctx8.font = '800 12.5px "Noto Sans KR", sans-serif'; ctx8.textAlign = 'center';
+    ctx8.fillText(badge, 560, 259);
+  }
+
+  /* =========================================================
+     SLIDE 10: 진동수별 2D 차내 정숙 영역 (cvQuietZone)
+     ========================================================= */
+  const cv9 = document.getElementById('cvQuietZone');
+  const ctx9 = cv9.getContext('2d');
+  let s9Freq = 1.6;
+
+  function updateS9Label() {
+    const lbl = s9Freq < 2.5 ? '저주파' : s9Freq < 5.0 ? '중주파' : '고주파';
+    document.getElementById('s9FreqVal').textContent = lbl;
+    document.getElementById('s9Low').classList.toggle('active', s9Freq < 2.5);
+    document.getElementById('s9High').classList.toggle('active', s9Freq >= 5.0);
+    drawQuietZone();
+  }
+  document.getElementById('s9Freq').addEventListener('input', (e) => {
+    s9Freq = parseFloat(e.target.value);
+    updateS9Label();
+  });
+  document.getElementById('s9Low').addEventListener('click', () => {
+    s9Freq = 1.4; document.getElementById('s9Freq').value = s9Freq; updateS9Label();
+  });
+  document.getElementById('s9High').addEventListener('click', () => {
+    s9Freq = 6.8; document.getElementById('s9Freq').value = s9Freq; updateS9Label();
+  });
+
+  const qzOff = document.createElement('canvas');
+  qzOff.width = cv9.width; qzOff.height = cv9.height;
+  const qzOffCtx = qzOff.getContext('2d');
+
+  function drawQuietZone() {
+    const w = cv9.width, h = cv9.height;
+    const img = qzOffCtx.createImageData(w, h);
+    const data = img.data;
+
+    // 차내 영역
+    const nx = 95, ny = 195;   // 엔진 N
+    const e1x = 345, e1y = 240; // 운전자 귀 E1
+    const sx = 355, sy = 282;  // 스피커 S
+    const e2x = 525, e2y = 128; // 뒷좌석 E2
+
+    const lambdaPx = 290 / s9Freq;
+    const k = (2 * Math.PI) / lambdaPx;
+    // E1에서 상쇄가 되도록 스피커 초기 위상 설정: k*rN(E1) - (k*rS(E1) + phi0) = pi
+    const rN_e1 = Math.hypot(e1x - nx, e1y - ny);
+    const rS_e1 = Math.hypot(e1x - sx, e1y - sy);
+    const phi0 = k * (rN_e1 - rS_e1) - Math.PI;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = (y * w + x) * 4;
+        const inCar = x >= 45 && x <= 655 && y >= 45 && y <= 345;
+        if (!inCar) {
+          data[idx] = 248; data[idx + 1] = 250; data[idx + 2] = 252; data[idx + 3] = 255;
+          continue;
+        }
+        const rN = Math.hypot(x - nx, y - ny);
+        const rS = Math.hypot(x - sx, y - sy);
+        const dPhi = k * (rN - rS) - phi0;
+        const amp = Math.abs(Math.cos(dPhi / 2)); // 0(완전상쇄) ~ 1(완전보강)
+
+        // 파랑(상쇄/조용) → 흰색(중간) → 빨강(보강/시끄러움)
+        let r, g, b;
+        if (amp < 0.5) {
+          const t = amp / 0.5;
+          r = Math.round(37 + t * (248 - 37));
+          g = Math.round(99 + t * (250 - 99));
+          b = Math.round(235 + t * (252 - 235));
+        } else {
+          const t = (amp - 0.5) / 0.5;
+          r = Math.round(248 + t * (220 - 248));
+          g = Math.round(250 + t * (38 - 250));
+          b = Math.round(252 + t * (38 - 252));
+        }
+        data[idx] = r; data[idx + 1] = g; data[idx + 2] = b; data[idx + 3] = 255;
+      }
+    }
+    qzOffCtx.putImageData(img, 0, 0);
+
+    // 배경 초기화 후 둥근 차체 영역으로 클리핑하여 히트맵 그리기
+    ctx9.fillStyle = '#f8fafc';
+    ctx9.fillRect(0, 0, w, h);
+    ctx9.save();
+    ctx9.beginPath();
+    ctx9.roundRect(45, 45, 610, 300, 44);
+    ctx9.clip();
+    ctx9.drawImage(qzOff, 0, 0);
+    ctx9.restore();
+
+    // 차체 외곽선
+    ctx9.strokeStyle = '#1e293b';
+    ctx9.lineWidth = 3;
+    ctx9.beginPath(); ctx9.roundRect(45, 45, 610, 300, 44); ctx9.stroke();
+
+    // 지점 마커
+    function mark(x, y, bg, text) {
+      ctx9.fillStyle = bg; ctx9.strokeStyle = '#fff'; ctx9.lineWidth = 2.5;
+      ctx9.beginPath(); ctx9.arc(x, y, 14, 0, Math.PI * 2); ctx9.fill(); ctx9.stroke();
+      ctx9.fillStyle = '#fff'; ctx9.font = '800 12px "Noto Sans KR", sans-serif'; ctx9.textAlign = 'center';
+      ctx9.fillText(text, x, y + 4);
+    }
+    mark(nx, ny, '#334155', 'N');
+    mark(e1x, e1y, '#0f172a', 'E₁');
+    mark(sx, sy, '#b91c1c', 'S');
+    mark(e2x, e2y, '#475569', 'E₂');
+
+    // 상단 범례
+    ctx9.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx9.beginPath(); ctx9.roundRect(14, 8, 672, 28, 8); ctx9.fill();
+    ctx9.font = '700 12.5px "Noto Sans KR", sans-serif';
+    ctx9.textAlign = 'left';
+    ctx9.fillStyle = '#1d4ed8'; ctx9.fillText('■ 진한 파랑: 상쇄 간섭 (정숙 영역)', 26, 27);
+    ctx9.fillStyle = '#dc2626'; ctx9.fillText('■ 진한 빨강: 보강 간섭 (소음 증폭)', 265, 27);
+    ctx9.fillStyle = '#0f172a'; ctx9.textAlign = 'right';
+    ctx9.fillText(`상대 파장 크기: ${Math.round(lambdaPx)} px`, 674, 27);
+  }
+
+  /* =========================================================
+     메인 애니메이션 루프 (활성 슬라이드만 연산하여 최적화)
+     ========================================================= */
+  let lastTs = performance.now();
+  function loop(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    if (cur === 1) updateS1(dt);
+    else if (cur === 2) updateS2(dt);
+    else if (cur === 3) updateS3(dt);
+    else if (cur === 4) updateS4(dt);
+    else if (cur === 6) updateS6(dt);
+    else if (cur === 7) updateS7(dt);
+    else if (cur === 8) updateS8(dt);
+    requestAnimationFrame(loop);
+  }
+
+  // 초기 정적 캔버스 및 루프 시작
+  drawAncRefGraph();
+  drawAncCarRef();
+  drawQuietZone();
+  btnPrev.disabled = true;
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

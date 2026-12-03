@@ -1,0 +1,14 @@
+import streamlit as st
+import streamlit.components.v1 as components
+import os
+
+st.title("🔊 [수행2 슬라이드] 도플러 효과와 능동 소음 제어(ANC)")
+st.caption("수행평가 2 개별 서술형(탄성파와 소리) 연계 인터랙티브 시뮬레이션 슬라이드 (정답·풀이 비공개, 키보드 ←/→ 또는 하단 버튼 이동)")
+
+html_path = os.path.join(os.path.dirname(__file__), "assessment2_doppler_anc_slides.html")
+if os.path.exists(html_path):
+    with open(html_path, "r", encoding="utf-8") as f:
+        html_content = f.read()
+    components.html(html_content, height=840, scrolling=False)
+else:
+    st.error("⚠️ 수행평가 2 슬라이드 HTML 파일(assessment2_doppler_anc_slides.html)을 찾을 수 없습니다.")
