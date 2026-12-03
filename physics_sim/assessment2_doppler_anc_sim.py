@@ -9,6 +9,19 @@ html_path = os.path.join(os.path.dirname(__file__), "assessment2_doppler_anc_sli
 if os.path.exists(html_path):
     with open(html_path, "r", encoding="utf-8") as f:
         html_content = f.read()
+
+    col_info, col_dl = st.columns([4, 1.4])
+    with col_info:
+        st.info("💡 전체화면이나 오프라인 환경에서 사용하려면 오른쪽 버튼으로 HTML 파일을 다운로드해 브라우저에서 바로 여세요.")
+    with col_dl:
+        st.download_button(
+            label="⬇️ 슬라이드 HTML 다운로드",
+            data=html_content.encode("utf-8"),
+            file_name="수행평가2_도플러_ANC_반응형슬라이드.html",
+            mime="text/html",
+            use_container_width=True,
+        )
+
     components.html(html_content, height=840, scrolling=False)
 else:
     st.error("⚠️ 수행평가 2 슬라이드 HTML 파일(assessment2_doppler_anc_slides.html)을 찾을 수 없습니다.")
