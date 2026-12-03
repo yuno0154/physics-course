@@ -91,6 +91,11 @@ assessment2_guide_page = st.Page("physics_sim/assessment2_guide_components.py", 
 # False 여도 주소(/assessment2_report)로는 열 수 있음(교사 미리보기용). 메뉴 링크만 숨김.
 ASSESSMENT2_REPORT_OPEN = True
 assessment2_report_page = st.Page("physics_sim/assessment2_report.py", title="🧪 [수행2] 모둠 실험 보고서 (정상파 공명 음속)", url_path="assessment2_report")
+# [수행2 슬라이드] 2026-12-04(금) 08:00 (한국 시간) 자동 공개. 그 전에는 메뉴에서 숨기고 페이지 내용도 잠금.
+# 교사 미리보기: 주소 뒤에 ?preview=1 을 붙이면 공개 전에도 열림.
+from datetime import datetime, timedelta, timezone
+ASSESSMENT2_SLIDES_OPEN_AT = datetime(2026, 12, 4, 8, 0, tzinfo=timezone(timedelta(hours=9)))
+ASSESSMENT2_SLIDES_OPEN = datetime.now(timezone.utc) >= ASSESSMENT2_SLIDES_OPEN_AT
 assessment2_slides_page = st.Page("physics_sim/assessment2_doppler_anc_sim.py", title="🔊 [수행2 슬라이드] 도플러 효과 · 능동 소음 제어(ANC)", url_path="assessment2_doppler_anc_slides")
 # [수행평가 반영으로 인한 임시 비활성화]
 # satellite_orbit_eval_page = st.Page("physics_sim/satellite_orbit_sim.py", title="🛰️ [수행연습] 포물선과 궤도 역학적 연결")
@@ -250,6 +255,11 @@ st.markdown("""
         <span style="font-size: 0.9rem; font-weight: 600; color: #64748b;">사곡고등학교 물리실</span>
     </div>
 """, unsafe_allow_html=True)
+
+if not ASSESSMENT2_SLIDES_OPEN:
+    st.markdown("""<style>
+    [data-testid="stSidebarNav"] li:has(a[href$="/assessment2_doppler_anc_slides"]) { display: none !important; }
+    </style>""", unsafe_allow_html=True)
 
 if not ASSESSMENT2_REPORT_OPEN:
     st.markdown("""<style>

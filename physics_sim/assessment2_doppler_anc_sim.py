@@ -1,6 +1,14 @@
 import streamlit as st
 import streamlit.components.v1 as components
 import os
+from datetime import datetime, timedelta, timezone
+
+# 2026-12-04(금) 08:00 (한국 시간) 공개. 공개 전에는 ?preview=1 로만 열 수 있음(교사 미리보기).
+OPEN_AT = datetime(2026, 12, 4, 8, 0, tzinfo=timezone(timedelta(hours=9)))
+if datetime.now(timezone.utc) < OPEN_AT and st.query_params.get("preview") != "1":
+    st.title("🔊 [수행2 슬라이드] 도플러 효과와 능동 소음 제어(ANC)")
+    st.info("🔒 이 자료는 12월 4일(금) 오전 8시에 공개됩니다.")
+    st.stop()
 
 st.title("🔊 [수행2 슬라이드] 도플러 효과와 능동 소음 제어(ANC)")
 st.caption("수행평가 2 개별 서술형(탄성파와 소리) 연계 인터랙티브 시뮬레이션 슬라이드 (정답·풀이 비공개, 키보드 ←/→ 또는 하단 버튼 이동)")
