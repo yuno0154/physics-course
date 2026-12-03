@@ -1,0 +1,2433 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>상대속도 3D 실사 시뮬레이션 — 80 km/h 트럭 인간 발사 스턴트</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --sub: #475569;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --orange: #ea580c;
+      --orange-soft: #fff7ed;
+      --emerald: #059669;
+      --emerald-soft: #ecfdf5;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --amber: #d97706;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Noto Sans KR", "Pretendard", "Malgun Gothic", sans-serif;
+      color: var(--ink);
+      background: transparent;
+      word-break: keep-all;
+    }
+    .mono {
+      font-family: "JetBrains Mono", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    #app {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 4px 4px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* 상단 툴바 */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 10px 14px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .group-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-right: 2px;
+    }
+    .btn {
+      border: 1px solid var(--line);
+      background: #ffffff;
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.14s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+    .btn:hover {
+      border-color: #94a3b8;
+      background: #f8fafc;
+    }
+    .btn.active {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+    }
+    .btn.active-blue {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #ffffff;
+    }
+    .btn.active-orange {
+      background: var(--orange);
+      border-color: var(--orange);
+      color: #ffffff;
+    }
+    .btn.primary {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #ffffff;
+    }
+    .btn.primary:hover { background: #1d4ed8; }
+    .btn.emerald {
+      background: var(--emerald);
+      border-color: var(--emerald);
+      color: #ffffff;
+    }
+    .btn.emerald:hover { background: #047857; }
+    .btn.sm {
+      padding: 5px 9px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+
+    /* 3D 뷰포트 래퍼 */
+    .viewport-card {
+      position: relative;
+      width: 100%;
+      height: 540px;
+      background: #0b1220;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid #1e293b;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
+      user-select: none;
+    }
+    #gl-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    #gl-canvas:active { cursor: grabbing; }
+
+    /* 분할선 */
+    #split-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.2), rgba(255,255,255,0.85), rgba(255,255,255,0.2));
+      box-shadow: 0 0 12px rgba(15, 23, 42, 0.7);
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    /* HUD 오버레이 */
+    .hud-box {
+      position: absolute;
+      top: 12px;
+      z-index: 8;
+      background: rgba(15, 23, 42, 0.76);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 10px 13px;
+      color: #f8fafc;
+      min-width: 225px;
+      max-width: 300px;
+      pointer-events: none;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+    }
+    #hud-left { left: 12px; border-left: 4px solid #38bdf8; }
+    #hud-right { right: 12px; border-left: 4px solid #fb923c; }
+    .hud-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      letter-spacing: -0.01em;
+    }
+    .hud-pill {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+    }
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 11.8px;
+      line-height: 1.55;
+      color: #cbd5e1;
+    }
+    .hud-val {
+      font-weight: 700;
+      color: #ffffff;
+    }
+    .hud-val.sky { color: #38bdf8; }
+    .hud-val.orange { color: #fb923c; }
+    .hud-val.emerald { color: #34d399; }
+    .hud-val.red { color: #f87171; }
+    .hud-note {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 11px;
+      line-height: 1.45;
+      color: #e2e8f0;
+    }
+
+    /* 상단 중앙 페이즈 배지 */
+    #phase-banner {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+      padding: 6px 14px;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      white-space: nowrap;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+    .dot-live {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 8px #34d399;
+    }
+
+    /* 하단 뷰포트 캡션 & 카메라 안내 */
+    .viewport-bottom-bar {
+      position: absolute;
+      bottom: 10px;
+      left: 12px;
+      right: 12px;
+      z-index: 8;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .cam-hint {
+      background: rgba(15, 23, 42, 0.65);
+      color: #e2e8f0;
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      backdrop-filter: blur(4px);
+    }
+    .safety-toast {
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 800;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+    .safety-toast.safe {
+      background: rgba(5, 150, 105, 0.9);
+      color: #ffffff;
+      border: 1px solid rgba(167, 243, 208, 0.6);
+    }
+    .safety-toast.danger {
+      background: rgba(220, 38, 38, 0.9);
+      color: #ffffff;
+      border: 1px solid rgba(254, 202, 202, 0.6);
+    }
+
+    /* 타임라인 바 */
+    .timeline-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .timeline-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .scrubber-wrap {
+      flex: 1 1 260px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+      width: 100%;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5.5px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--blue);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 5px rgba(15, 23, 42, 0.28);
+    }
+    .slider-orange::-webkit-slider-thumb { background: var(--orange) !important; }
+    .slider-slate::-webkit-slider-thumb { background: #0f172a !important; }
+
+    /* 컨트롤 & 벡터 합성 그리드 */
+    .control-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 900px) {
+      .control-grid { grid-template-columns: 1fr; }
+      .viewport-card { height: 440px; }
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+    }
+    .panel-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--ink);
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .slider-block {
+      margin-bottom: 12px;
+    }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 5px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .val-badge {
+      padding: 2px 8px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 800;
+    }
+    .val-blue { background: var(--blue-soft); color: var(--blue); }
+    .val-orange { background: var(--orange-soft); color: var(--orange); }
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    /* 벡터 시각화 다이어그램 */
+    .vec-eq-box {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .vec-formula {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--ink);
+      text-align: center;
+      padding: 6px 8px;
+      background: #ffffff;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+    }
+    .vec-bar-row {
+      display: grid;
+      grid-template-columns: 122px 1fr 86px;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .vec-track {
+      position: relative;
+      height: 20px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .vec-center-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      background: #64748b;
+      z-index: 2;
+    }
+    .vec-fill {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      border-radius: 999px;
+      transition: all 0.15s ease;
+    }
+    .vec-fill.blue { background: linear-gradient(90deg, #3b82f6, #1d4ed8); }
+    .vec-fill.orange { background: linear-gradient(90deg, #ea580c, #f97316); }
+    .vec-fill.emerald { background: linear-gradient(90deg, #10b981, #059669); }
+    .vec-fill.red { background: linear-gradient(90deg, #ef4444, #b91c1c); }
+
+    /* 2가지 관점 비교 설명 카드 */
+    .frames-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 820px) {
+      .frames-grid { grid-template-columns: 1fr; }
+    }
+    .frame-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 15px 17px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .frame-card.ground { border-top: 4px solid #2563eb; }
+    .frame-card.truck { border-top: 4px solid #ea580c; }
+    .frame-card h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .frame-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .metric-chip {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 7px 10px;
+    }
+    .metric-chip .k { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .metric-chip .v { font-size: 13.5px; font-weight: 800; color: var(--ink); margin-top: 2px; }
+    .frame-desc {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.62;
+      color: var(--sub);
+      background: #f8fafc;
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    /* 체크박스 토글 */
+    .toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--sub);
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .toggle-pill input { accent-color: var(--blue); cursor: pointer; }
+
+    /* 하단 유튜브 스턴트 근거 박스 */
+    .source-footer {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #f1f5f9;
+      border-radius: 16px;
+      padding: 15px 18px;
+      border: 1px solid #334155;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .source-text {
+      flex: 1 1 520px;
+      font-size: 12.8px;
+      line-height: 1.65;
+      color: #cbd5e1;
+    }
+    .source-text strong { color: #ffffff; }
+    .yt-link-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: #dc2626;
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 9px 15px;
+      border-radius: 11px;
+      box-shadow: 0 4px 12px rgba(220, 38, 38, 0.35);
+      transition: transform 0.14s ease, background 0.14s ease;
+      white-space: nowrap;
+    }
+    .yt-link-btn:hover {
+      background: #b91c1c;
+      transform: translateY(-1px);
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- 1. 상단 관점 & 카메라 툴바 -->
+  <div class="toolbar">
+    <div class="btn-group">
+      <span class="group-label">👁️ 관찰 관점</span>
+      <button class="btn active" id="mode-dual" data-view="dual">🔀 동시 비교 (지면 | 트럭)</button>
+      <button class="btn" id="mode-ground" data-view="ground">🌍 지면 관점 단독</button>
+      <button class="btn" id="mode-truck" data-view="truck">🚚 트럭 관점 단독</button>
+    </div>
+
+    <div class="btn-group">
+      <span class="group-label">🎥 카메라 구도</span>
+      <button class="btn sm active" data-angle="side">측면 정면</button>
+      <button class="btn sm" data-angle="cinema">3/4 실사</button>
+      <button class="btn sm" data-angle="top">상공 부감</button>
+      <button class="btn sm" id="btn-reset-cam" title="카메라 각도 초기화">↺ 시점 초기화</button>
+    </div>
+
+    <div class="btn-group">
+      <label class="toggle-pill"><input type="checkbox" id="chk-vectors" checked /> 3D 속도 벡터</label>
+      <label class="toggle-pill"><input type="checkbox" id="chk-trails" checked /> 궤적선</label>
+      <label class="toggle-pill"><input type="checkbox" id="chk-markers" checked /> 거리 표지판</label>
+    </div>
+  </div>
+
+  <!-- 2. 3D 실사 WebGL 뷰포트 -->
+  <div class="viewport-card" id="viewport-container">
+    <canvas id="gl-canvas"></canvas>
+    <div id="split-divider"></div>
+
+    <!-- 상단 중앙 진행 단계 배지 -->
+    <div id="phase-banner">
+      <span class="dot-live" id="phase-dot"></span>
+      <span id="phase-text">① 트럭 등속 주행 중 (발사 대기)</span>
+      <span class="mono" style="color:#93c5fd;" id="time-readout">t = -1.50 s</span>
+    </div>
+
+    <!-- 왼쪽 HUD (지면 관점) -->
+    <div class="hud-box" id="hud-left">
+      <div class="hud-title">
+        <span>🌍 지면 관점 (도로 관찰자)</span>
+        <span class="hud-pill">지면 고정</span>
+      </div>
+      <div class="hud-row"><span>트럭 속도 (지면 기준)</span><span class="hud-val sky mono" id="hud-g-truck">+80.0 km/h</span></div>
+      <div class="hud-row"><span>스턴트맨 수평속도</span><span class="hud-val emerald mono" id="hud-g-human">+80.0 km/h</span></div>
+      <div class="hud-row"><span>지면 속도</span><span class="hud-val mono">0.0 km/h</span></div>
+      <div class="hud-row"><span>발사점(0m) 기준 위치</span><span class="hud-val mono" id="hud-g-pos">x = 0.0 m</span></div>
+      <div class="hud-note" id="hud-g-note">발사 순간 수평 속도가 상쇄되면 <b>제자리 수직 낙하</b>를 관찰합니다.</div>
+    </div>
+
+    <!-- 오른쪽 HUD (트럭 관점) -->
+    <div class="hud-box" id="hud-right">
+      <div class="hud-title">
+        <span>🚚 트럭 관점 (트럭 탑승)</span>
+        <span class="hud-pill">트럭 고정</span>
+      </div>
+      <div class="hud-row"><span>트럭 속도 (트럭 기준)</span><span class="hud-val mono">0.0 km/h</span></div>
+      <div class="hud-row"><span>스턴트맨 수평속도</span><span class="hud-val orange mono" id="hud-t-human">0.0 km/h</span></div>
+      <div class="hud-row"><span>뒤로 흐르는 지면 속도</span><span class="hud-val sky mono" id="hud-t-ground">-80.0 km/h</span></div>
+      <div class="hud-row"><span>트럭 꼬리 기준 거리</span><span class="hud-val mono" id="hud-t-pos">Δx = 0.0 m</span></div>
+      <div class="hud-note" id="hud-t-note">트럭은 정지해 보이고, <b>스턴트맨과 도로가 함께 뒤로</b> 날아갑니다.</div>
+    </div>
+
+    <!-- 하단 카메라 안내 & 착지 판정 토스트 -->
+    <div class="viewport-bottom-bar">
+      <div class="cam-hint" id="cam-hint">🖱️ 드래그: 3D 시점 회전 · 휠: 확대/축소 · 왼쪽은 지면 기준 궤적, 오른쪽은 트럭 기준 포물선 궤적</div>
+      <div class="safety-toast safe" id="safety-toast">✅ 수평 상대속도 0.0 km/h — 안전 수직 착지 조건</div>
+    </div>
+  </div>
+
+  <!-- 3. 재생 & 슬로모션 & 타임라인 스크러버 -->
+  <div class="timeline-card">
+    <div class="timeline-row">
+      <div class="btn-group">
+        <button class="btn primary" id="btn-play">⏸ 일시정지</button>
+        <button class="btn emerald" id="btn-replay">⟲ 다시 발사</button>
+        <button class="btn sm" id="btn-jump-launch" title="정확히 발사 분리 순간(t=0.00s)으로 이동">⚡ 발사 순간 (t=0)</button>
+      </div>
+
+      <div class="btn-group">
+        <span class="group-label">⏱ 슬로모션</span>
+        <button class="btn sm" data-speed="0.15">0.15×</button>
+        <button class="btn sm active" data-speed="0.35">0.35×</button>
+        <button class="btn sm" data-speed="0.6">0.6×</button>
+        <button class="btn sm" data-speed="1.0">1.0×</button>
+      </div>
+
+      <div class="scrubber-wrap">
+        <span class="group-label mono" style="min-width:46px;">타임라인</span>
+        <input type="range" id="time-scrubber" class="slider-slate" min="-1.5" max="2.3" step="0.005" value="-1.5" />
+        <span class="mono" style="font-size:12px;font-weight:800;min-width:62px;text-align:right;" id="scrub-val">-1.50 s</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. 속도 조절 & 실시간 벡터 합성 시각화 -->
+  <div class="control-grid">
+    <!-- 왼쪽: 슬라이더 & 프리셋 -->
+    <div class="panel">
+      <div class="panel-title">
+        <span>🎛️ 실험 변수 설정 (트럭 속력 & 후방 발사 속력)</span>
+        <span style="font-size:11.5px;font-weight:600;color:var(--muted);">값 변경 시 즉시 반영</span>
+      </div>
+
+      <div class="slider-block">
+        <div class="slider-head">
+          <span style="color:var(--blue);">🚚 트럭 전진 속력 (지면 기준, +방향)</span>
+          <span class="val-badge val-blue mono" id="lbl-vtruck">+80 km/h (+22.2 m/s)</span>
+        </div>
+        <input type="range" id="slider-vtruck" min="0" max="120" step="5" value="80" />
+      </div>
+
+      <div class="slider-block" style="margin-bottom:8px;">
+        <div class="slider-head">
+          <span style="color:var(--orange);">🎯 캐터펄트 후방 발사 속력 (트럭 기준, -방향)</span>
+          <span class="val-badge val-orange mono" id="lbl-vlaunch">-80 km/h (-22.2 m/s)</span>
+        </div>
+        <input type="range" id="slider-vlaunch" class="slider-orange" min="0" max="120" step="5" value="80" />
+      </div>
+
+      <div class="preset-row">
+        <button class="btn sm active-blue" data-preset="80,80">⭐ 원본 스턴트 (80 vs 80)</button>
+        <button class="btn sm" data-preset="80,40">⚠️ 발사 부족 (80 vs 40)</button>
+        <button class="btn sm" data-preset="80,110">⚠️ 발사 과다 (80 vs 110)</button>
+        <button class="btn sm" data-preset="0,80">🛑 정지 트럭 (0 vs 80)</button>
+        <button class="btn sm" data-preset="100,100">🔥 고속 상쇄 (100 vs 100)</button>
+      </div>
+    </div>
+
+    <!-- 오른쪽: 실시간 상대속도 벡터 합성식 -->
+    <div class="panel">
+      <div class="panel-title">
+        <span>📐 상대속도 벡터 합성 (발사 직후 수평 속도)</span>
+        <span class="mono" style="font-size:11.5px;font-weight:800;" id="badge-result-state">완전 상쇄 (0 km/h)</span>
+      </div>
+
+      <div class="vec-eq-box">
+        <div class="vec-formula mono" id="vec-eq-text">
+          v(인간, 지면) = (+80) + (-80) = 0.0 km/h
+        </div>
+
+        <div class="vec-bar-row">
+          <span style="color:var(--blue);">🚚 v(트럭, 지면)</span>
+          <div class="vec-track"><div class="vec-center-line"></div><div class="vec-fill blue" id="bar-truck"></div></div>
+          <span class="mono" style="text-align:right;color:var(--blue);" id="num-truck">+80 km/h</span>
+        </div>
+
+        <div class="vec-bar-row">
+          <span style="color:var(--orange);">🎯 v(인간, 트럭)</span>
+          <div class="vec-track"><div class="vec-center-line"></div><div class="vec-fill orange" id="bar-launch"></div></div>
+          <span class="mono" style="text-align:right;color:var(--orange);" id="num-launch">-80 km/h</span>
+        </div>
+
+        <div class="vec-bar-row">
+          <span style="color:var(--ink);">🧍 v(인간, 지면)</span>
+          <div class="vec-track"><div class="vec-center-line"></div><div class="vec-fill emerald" id="bar-net"></div></div>
+          <span class="mono" style="text-align:right;" id="num-net">0 km/h</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. 2가지 관점 비교 설명 카드 (지면 관점 vs 트럭 관점) -->
+  <div class="frames-grid">
+    <div class="frame-card ground">
+      <h3>🌍 관점 ① 지면 관점 <span style="font-size:12px;font-weight:600;color:var(--muted);">(도로에 정지한 관찰자 기준)</span></h3>
+      <div class="frame-metrics">
+        <div class="metric-chip">
+          <div class="k">발사 후 스턴트맨 수평 속도</div>
+          <div class="v mono" id="card-g-vel">0.0 km/h (0.0 m/s)</div>
+        </div>
+        <div class="metric-chip">
+          <div class="k">관찰되는 비행 궤적</div>
+          <div class="v" id="card-g-traj">제자리 수직 자유낙하</div>
+        </div>
+      </div>
+      <p class="frame-desc" id="card-g-desc"></p>
+    </div>
+
+    <div class="frame-card truck">
+      <h3>🚚 관점 ② 트럭 관점 <span style="font-size:12px;font-weight:600;color:var(--muted);">(트럭 위에 탑승한 카메라 기준)</span></h3>
+      <div class="frame-metrics">
+        <div class="metric-chip">
+          <div class="k">스턴트맨 / 지면 속도 (트럭 기준)</div>
+          <div class="v mono" id="card-t-vel">-80 / -80 km/h</div>
+        </div>
+        <div class="metric-chip">
+          <div class="k">관찰되는 비행 궤적</div>
+          <div class="v" id="card-t-traj">뒤쪽으로 날아가는 포물선</div>
+        </div>
+      </div>
+      <p class="frame-desc" id="card-t-desc"></p>
+    </div>
+  </div>
+
+  <!-- 6. 하단 근거 출처 명시 (유튜브 스턴트) -->
+  <div class="source-footer">
+    <div class="source-text">
+      <strong>🎬 시뮬레이션 근거 및 실제 실험 출처 (YouTube 스턴트)</strong><br />
+      본 3D 시뮬레이션은 슬로베니아 스턴트 팀 <strong>DD Squad</strong>가 실제 시속 80 km/h로 주행하는 대형 트럭 적재함에서 반대 방향으로 시속 80 km/h의 인간 캐터펄트(레일 발사 장치)를 이용해 사람을 사출하여 <strong>상대속도 상쇄 원리</strong>를 실증한 실제 유튜브 스턴트 영상(KNN 보도)을 물리적으로 모델링한 것입니다.
+      <span style="color:#94a3b8;display:inline-block;margin-top:3px;">※ 공기저항을 이상화하고 중력가속도 g = 9.81 m/s²를 적용했습니다. 실제 스턴트는 전문 장비와 안전 팀의 정밀 계산 하에 수행되었으므로 절대 모방하지 마세요.</span>
+    </div>
+    <a class="yt-link-btn" href="https://youtu.be/XJHkRrEwjSI" target="_blank" rel="noopener noreferrer">
+      ▶ 원본 유튜브 스턴트 보기 (youtu.be/XJHkRrEwjSI)
+    </a>
+  </div>
+
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  // =========================================================================
+  // 1. 시뮬레이션 상태 & 물리 파라미터
+  // =========================================================================
+  const G = 9.81;
+  const RAIL_LEN = 5.2;          // 트럭 위 캐터펄트 레일 길이 (m)
+  const RELEASE_Y = 1.56;        // 발사 분리 시 발바닥 높이 (m)
+  const RELEASE_VY = 1.65;       // 트럭 끝단 경사면 미세 상승 속도 (m/s) -> 체공시간 ~0.76s
+  const T_START = -1.50;
+  const T_END = 2.30;
+  const SAFE_LAND_MS = 1.45;     // 안전 착지 허용 잔여 수평 속력 (~5.2 km/h)
+
+  const state = {
+    vTruckKmh: 80,
+    vLaunchKmh: 80,
+    t: T_START,
+    playing: true,
+    speed: 0.35,
+    viewMode: 'dual',            // 'dual' | 'ground' | 'truck'
+    camAngle: 'side',            // 'side' | 'cinema' | 'top'
+    showVectors: true,
+    showTrails: true,
+    showMarkers: true,
+    // 사용자 드래그 오빗 오프셋
+    orbitYaw: 0,
+    orbitPitch: 0.08,
+    zoomScale: 1.0,
+    isDragging: false,
+    lastMouseX: 0,
+    lastMouseY: 0
+  };
+
+  function getKinematicsParams() {
+    const vt = state.vTruckKmh / 3.6;
+    const vl = state.vLaunchKmh / 3.6;
+    const vNet = vt - vl;
+    const tAccel = vl > 0.2 ? Math.min(0.50, (2 * RAIL_LEN) / vl) : 0.35;
+    const railStart = vl > 0.2 ? 0.5 * vl * tAccel : 1.5;
+    const tLand = (RELEASE_VY + Math.sqrt(RELEASE_VY * RELEASE_VY + 2 * G * RELEASE_Y)) / G;
+    return { vt, vl, vNet, tAccel, railStart, tLand };
+  }
+
+  // 시각 t에서의 정확한 해석적 상태 계산 (타임라인 스크러빙 100% 결정론적)
+  function evalPhysics(t) {
+    const p = getKinematicsParams();
+    const truckTailX = p.vt * t;
+    let phase = 'approach'; // 'approach' | 'accel' | 'flight' | 'landed'
+    let humanX = 0;
+    let humanY = RELEASE_Y;
+    let humanVxG = p.vt;
+    let humanVy = 0;
+    let sledLocalX = p.railStart;
+    let slideProgress = 0;
+    let landingSafe = Math.abs(p.vNet) <= SAFE_LAND_MS;
+
+    if (t < -p.tAccel) {
+      phase = 'approach';
+      sledLocalX = p.railStart;
+      humanX = truckTailX + sledLocalX;
+      humanY = RELEASE_Y;
+      humanVxG = p.vt;
+      humanVy = 0;
+    } else if (t < 0) {
+      phase = 'accel';
+      const tau = t + p.tAccel;
+      const aRel = p.vl / p.tAccel;
+      sledLocalX = Math.max(0, p.railStart - 0.5 * aRel * tau * tau);
+      const vRel = -aRel * tau;
+      humanX = truckTailX + sledLocalX;
+      humanY = RELEASE_Y;
+      humanVxG = p.vt + vRel;
+      humanVy = 0;
+    } else if (t < p.tLand) {
+      phase = 'flight';
+      // 발사 후 썰매는 트럭 끝단 스토퍼에 감속 고정
+      sledLocalX = 0.12 + 0.15 * Math.exp(-t * 8);
+      humanX = p.vNet * t;
+      humanY = Math.max(0, RELEASE_Y + RELEASE_VY * t - 0.5 * G * t * t);
+      humanVxG = p.vNet;
+      humanVy = RELEASE_VY - G * t;
+    } else {
+      phase = 'landed';
+      sledLocalX = 0.12;
+      const u = t - p.tLand;
+      const xLand = p.vNet * p.tLand;
+      const friction = landingSafe ? 6.5 : 6.2; // m/s^2
+      const v0 = p.vNet;
+      const absV0 = Math.abs(v0);
+      const stopTime = absV0 / friction;
+      const sign = v0 >= 0 ? 1 : -1;
+      if (u < stopTime) {
+        humanX = xLand + v0 * u - 0.5 * sign * friction * u * u;
+        humanVxG = v0 - sign * friction * u;
+        slideProgress = u / Math.max(stopTime, 0.01);
+      } else {
+        humanX = xLand + sign * (v0 * v0) / (2 * friction);
+        humanVxG = 0;
+        slideProgress = 1;
+      }
+      humanY = 0;
+      humanVy = 0;
+    }
+
+    const humanVxT = humanVxG - p.vt;
+    const humanRelX = humanX - truckTailX;
+
+    return {
+      ...p,
+      t,
+      phase,
+      truckTailX,
+      sledLocalX,
+      humanX,
+      humanY,
+      humanVxG,
+      humanVxT,
+      humanVy,
+      humanRelX,
+      landingSafe,
+      slideProgress
+    };
+  }
+
+  // =========================================================================
+  // 2. Three.js 씬 & 포토리얼리스틱 환경 구축
+  // =========================================================================
+  const container = document.getElementById('viewport-container');
+  const canvas = document.getElementById('gl-canvas');
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0xc7dcf0, 0.0028);
+
+  // 두 개의 독립 카메라 (Layer 0: 실물 세계, Layer 1: 지면 관점 벡터·궤적, Layer 2: 트럭 관점 벡터·궤적)
+  const camGround = new THREE.PerspectiveCamera(40, 1, 0.2, 650);
+  camGround.layers.enable(0);
+  camGround.layers.enable(1);
+
+  const camTruck = new THREE.PerspectiveCamera(40, 1, 0.2, 650);
+  camTruck.layers.enable(0);
+  camTruck.layers.enable(2);
+
+  function setLayerRecursive(obj, layer) {
+    obj.layers.set(layer);
+    obj.traverse(child => child.layers.set(layer));
+  }
+
+  // --- 조명 (맑은 낮 활주로 태양광 + 하늘/지면 반사광) ---
+  const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x6b705c, 0.72);
+  scene.add(hemiLight);
+
+  const sunLight = new THREE.DirectionalLight(0xfff6e5, 1.55);
+  sunLight.position.set(42, 65, 48);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.width = 2048;
+  sunLight.shadow.mapSize.height = 2048;
+  sunLight.shadow.camera.near = 10;
+  sunLight.shadow.camera.far = 220;
+  const dShadow = 58;
+  sunLight.shadow.camera.left = -dShadow;
+  sunLight.shadow.camera.right = dShadow;
+  sunLight.shadow.camera.top = dShadow;
+  sunLight.shadow.camera.bottom = -dShadow;
+  sunLight.shadow.bias = -0.0004;
+  scene.add(sunLight);
+  scene.add(sunLight.target);
+
+  // 보조 림라이트 (트럭 금속 질감 강조)
+  const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.42);
+  fillLight.position.set(-35, 18, -30);
+  scene.add(fillLight);
+
+  // --- 절차적 스카이 돔 (사실적 대기 그라데이션 + 태양 광륜) ---
+  const skyGeo = new THREE.SphereGeometry(420, 32, 20);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      topColor: { value: new THREE.Color(0x1d4ed8) },
+      midColor: { value: new THREE.Color(0x7dd3fc) },
+      horizonColor: { value: new THREE.Color(0xe0f2fe) },
+      sunDir: { value: new THREE.Vector3(0.45, 0.55, 0.48).normalize() }
+    },
+    vertexShader: `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 topColor;
+      uniform vec3 midColor;
+      uniform vec3 horizonColor;
+      uniform vec3 sunDir;
+      varying vec3 vWorldPos;
+      void main() {
+        vec3 dir = normalize(vWorldPos);
+        float h = clamp(dir.y, 0.0, 1.0);
+        vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.28, h));
+        col = mix(col, topColor, smoothstep(0.22, 0.85, h));
+        float sunAmt = max(dot(dir, sunDir), 0.0);
+        col += vec3(1.0, 0.95, 0.82) * pow(sunAmt, 42.0) * 0.45;
+        col += vec3(1.0, 0.98, 0.92) * smoothstep(0.9975, 0.9994, sunAmt) * 0.9;
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+  scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+  // 부드러운 구름 레이어
+  function createCloudTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 128;
+    const ctx = c.getContext('2d');
+    const blobs = [
+      [80, 70, 52], [128, 56, 62], [175, 72, 48], [115, 78, 42], [150, 76, 44]
+    ];
+    blobs.forEach(([x, y, r]) => {
+      const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+      g.addColorStop(0, 'rgba(255,255,255,0.85)');
+      g.addColorStop(0.55, 'rgba(241,245,249,0.52)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    });
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+  const cloudTex = createCloudTexture();
+  const cloudMat = new THREE.MeshBasicMaterial({ map: cloudTex, transparent: true, opacity: 0.72, depthWrite: false, side: THREE.DoubleSide });
+  for (let i = 0; i < 18; i++) {
+    const w = 36 + (i % 4) * 14;
+    const cm = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.48), cloudMat);
+    cm.position.set(-220 + i * 29 + Math.sin(i * 3) * 14, 48 + (i % 3) * 12, -135 - (i % 4) * 28);
+    scene.add(cm);
+  }
+
+  // --- 절차적 텍스처 생성기 ---
+  function createAsphaltTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#333840';
+    ctx.fillRect(0, 0, 512, 512);
+
+    // 아스팔트 골재 입자 노이즈
+    for (let i = 0; i < 18000; i++) {
+      const x = Math.random() * 512;
+      const y = Math.random() * 512;
+      const v = 40 + Math.floor(Math.random() * 44);
+      ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+      ctx.fillRect(x, y, 2, 2);
+    }
+    // 타이어 주행 흔적 (어두운 띠)
+    ctx.fillStyle = 'rgba(18, 20, 24, 0.28)';
+    ctx.fillRect(0, 170, 512, 55);
+    ctx.fillRect(0, 287, 512, 55);
+
+    // 노란색 가장자리 실선
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(0, 24, 512, 10);
+    ctx.fillRect(0, 478, 512, 10);
+
+    // 흰색 중앙 점선 (활주로/도로 기준선)
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.9)';
+    ctx.fillRect(40, 250, 220, 12);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(48, 1);
+    tex.anisotropy = 8;
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createGrassTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#557343';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 9000; i++) {
+      const x = Math.random() * 256;
+      const y = Math.random() * 256;
+      const r = 68 + Math.floor(Math.random() * 34);
+      const g = 98 + Math.floor(Math.random() * 42);
+      const b = 50 + Math.floor(Math.random() * 24);
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.fillRect(x, y, 3, 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(60, 24);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createHazardTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, 0, 256, 64);
+    ctx.fillStyle = '#111827';
+    for (let x = -64; x < 320; x += 48) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0); ctx.lineTo(x + 24, 0);
+      ctx.lineTo(x + 56, 64); ctx.lineTo(x + 32, 64);
+      ctx.closePath(); ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.repeat.set(3, 1);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createDeckTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(0, 0, 512, 256);
+    for (let y = 0; y < 256; y += 32) {
+      ctx.fillStyle = y % 64 === 0 ? '#3f4b5c' : '#4b5563';
+      ctx.fillRect(0, y, 512, 30);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, y + 30, 512, 2);
+    }
+    for (let i = 0; i < 1800; i++) {
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.fillRect(Math.random() * 512, Math.random() * 256, 4, 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createCabDecalTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#1e3a5f';
+    ctx.fillRect(0, 0, 512, 256);
+    // 역동적인 레이싱 스트라이프
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(0, 148, 512, 18);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 170, 512, 8);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '900 34px "Noto Sans KR", sans-serif';
+    ctx.fillText('STUNT LAB', 46, 125);
+    ctx.fillStyle = '#fb923c';
+    ctx.font = '800 22px "JetBrains Mono", monospace';
+    ctx.fillText('80 KM/H RELATIVE VELOCITY', 46, 212);
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  function createSignTexture(text, subtext, bgColor, textColor) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bgColor || '#ffffff';
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, 248, 120);
+    ctx.fillStyle = textColor || '#0f172a';
+    ctx.textAlign = 'center';
+    ctx.font = '800 44px "JetBrains Mono", sans-serif';
+    ctx.fillText(text, 128, subtext ? 62 : 78);
+    if (subtext) {
+      ctx.font = '700 24px "Noto Sans KR", sans-serif';
+      ctx.fillText(subtext, 128, 102);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  // --- 활주로 & 잔디 지형 ---
+  const grassGeo = new THREE.PlaneGeometry(700, 320);
+  const grassMat = new THREE.MeshStandardMaterial({ map: createGrassTexture(), roughness: 0.95, metalness: 0.0 });
+  const grass = new THREE.Mesh(grassGeo, grassMat);
+  grass.rotation.x = -Math.PI / 2;
+  grass.position.set(20, -0.04, 0);
+  grass.receiveShadow = true;
+  scene.add(grass);
+
+  const runwayGeo = new THREE.PlaneGeometry(520, 14.5);
+  const runwayMat = new THREE.MeshStandardMaterial({ map: createAsphaltTexture(), roughness: 0.86, metalness: 0.05 });
+  const runway = new THREE.Mesh(runwayGeo, runwayMat);
+  runway.rotation.x = -Math.PI / 2;
+  runway.position.set(20, 0, 0);
+  runway.receiveShadow = true;
+  scene.add(runway);
+
+  // 발사 지점 (x = 0) 노란색 안전 착지 타겟 패드 & 기준선
+  const targetGroup = new THREE.Group();
+  const launchStrip = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.45, 13.6),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.9 })
+  );
+  launchStrip.rotation.x = -Math.PI / 2;
+  launchStrip.position.set(0, 0.012, 0);
+  targetGroup.add(launchStrip);
+
+  const targetRing = new THREE.Mesh(
+    new THREE.RingGeometry(1.1, 1.4, 32),
+    new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+  );
+  targetRing.rotation.x = -Math.PI / 2;
+  targetRing.position.set(0, 0.015, 0);
+  targetGroup.add(targetRing);
+  scene.add(targetGroup);
+
+  // 배경 산맥 & 비행장 격납고 + 나무 (공간 깊이감 & 속도감 극대화)
+  const mountainMat = new THREE.MeshStandardMaterial({ color: 0x647d8c, roughness: 0.95, flatShading: true });
+  for (let i = 0; i < 16; i++) {
+    const r = 28 + (i % 3) * 16;
+    const h = 22 + (i % 5) * 11;
+    const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), mountainMat);
+    m.position.set(-220 + i * 34, h * 0.42, -110 - (i % 3) * 28);
+    m.scale.set(1.8, 1, 0.9);
+    scene.add(m);
+  }
+
+  // 비행장 격납고 (배경 실사 디테일)
+  const hangarGroup = new THREE.Group();
+  const hangarBody = new THREE.Mesh(
+    new THREE.BoxGeometry(28, 10, 18),
+    new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.7, metalness: 0.2 })
+  );
+  hangarBody.position.set(0, 5, 0);
+  hangarBody.castShadow = true;
+  hangarBody.receiveShadow = true;
+  hangarGroup.add(hangarBody);
+
+  const hangarRoof = new THREE.Mesh(
+    new THREE.CylinderGeometry(9.2, 9.2, 28.4, 16, 1, false, 0, Math.PI),
+    new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.55, metalness: 0.4 })
+  );
+  hangarRoof.rotation.z = Math.PI / 2;
+  hangarRoof.position.set(0, 10, 0);
+  hangarGroup.add(hangarRoof);
+
+  const hangarDoor = new THREE.Mesh(
+    new THREE.PlaneGeometry(16, 7.5),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 })
+  );
+  hangarDoor.position.set(0, 3.75, 9.05);
+  hangarGroup.add(hangarDoor);
+  hangarGroup.position.set(-34, 0, -34);
+  scene.add(hangarGroup);
+
+  // 관제탑 (활주로 원경 디테일)
+  const towerGroup = new THREE.Group();
+  const towerShaft = new THREE.Mesh(
+    new THREE.BoxGeometry(4.2, 16, 4.2),
+    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 })
+  );
+  towerShaft.position.y = 8;
+  towerGroup.add(towerShaft);
+  const towerCab = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.8, 3.1, 3.4, 8),
+    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.85 })
+  );
+  towerCab.position.y = 17.6;
+  towerGroup.add(towerCab);
+  const towerCap = new THREE.Mesh(
+    new THREE.CylinderGeometry(4.2, 4.2, 0.7, 8),
+    new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.5 })
+  );
+  towerCap.position.y = 19.6;
+  towerGroup.add(towerCap);
+  towerGroup.position.set(44, 0, -40);
+  scene.add(towerGroup);
+
+  // 활주로 주변 나무 (패럴랙스 속도감 강화)
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x3b6935, roughness: 0.85 });
+  for (let x = -150; x <= 210; x += 22) {
+    if (Math.abs(x + 34) < 20 || Math.abs(x - 44) < 12) continue;
+    const zPos = -24 - (Math.abs(x * 7) % 16);
+    const tree = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 3.2, 7), trunkMat);
+    trunk.position.y = 1.6;
+    tree.add(trunk);
+    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.3 + (Math.abs(x) % 3) * 0.5, 0), leafMat);
+    crown.position.y = 4.4;
+    crown.scale.set(1.1, 1.25, 1.1);
+    tree.add(crown);
+    tree.position.set(x, 0, zPos);
+    scene.add(tree);
+  }
+
+  // 거리 표지판 & 라바콘 그룹 (토글 가능)
+  const markersGroup = new THREE.Group();
+  const coneMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 });
+  const coneWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.6, roughness: 0.4 });
+
+  for (let xm = -80; xm <= 150; xm += 10) {
+    // 앞/뒤 도로변 안전 라바콘
+    [-6.6, 6.6].forEach(zm => {
+      const cone = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.5), coneMat);
+      base.position.y = 0.04;
+      const body = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.68, 10), coneMat);
+      body.position.y = 0.38;
+      body.castShadow = true;
+      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.125, 0.16, 10), coneWhiteMat);
+      stripe.position.y = 0.42;
+      cone.add(base, body, stripe);
+      cone.position.set(xm, 0, zm);
+      markersGroup.add(cone);
+    });
+
+    // 거리 표지판 (도로 뒤쪽)
+    const isZero = xm === 0;
+    const signTex = createSignTexture(
+      (xm > 0 ? '+' : '') + xm + 'm',
+      isZero ? '발사 기준점' : '지면 고정',
+      isZero ? '#facc15' : '#f8fafc',
+      '#0f172a'
+    );
+    const signBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(isZero ? 2.5 : 1.9, isZero ? 1.25 : 0.95, 0.08),
+      new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.45 })
+    );
+    signBoard.position.set(xm, isZero ? 2.25 : 1.75, -8.2);
+    signBoard.castShadow = true;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, isZero ? 2.0 : 1.6, 8), postMat);
+    post.position.set(xm, isZero ? 1.0 : 0.8, -8.2);
+    markersGroup.add(signBoard, post);
+  }
+  scene.add(markersGroup);
+
+  // 도로변 지면 관찰자 + 삼각대 카메라 (x = 0, z = -5.6)
+  const observerGroup = new THREE.Group();
+  const obsLegs = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.88, 0.24), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 }));
+  obsLegs.position.y = 0.44;
+  obsLegs.castShadow = true;
+  const obsTorso = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.62, 0.28), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.6 }));
+  obsTorso.position.y = 1.18;
+  obsTorso.castShadow = true;
+  const obsHead = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.6 }));
+  obsHead.position.y = 1.65;
+  obsHead.castShadow = true;
+  // 삼각대 + 방송 카메라
+  const tripod = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.35, 1.35, 3), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5 }));
+  tripod.position.set(0.65, 0.68, 0.35);
+  const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.44), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.6 }));
+  camBody.position.set(0.65, 1.45, 0.4);
+  const camLens = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.22, 12), new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.8, roughness: 0.2 }));
+  camLens.rotation.x = Math.PI / 2;
+  camLens.position.set(0.65, 1.45, 0.68);
+  observerGroup.add(obsLegs, obsTorso, obsHead, tripod, camBody, camLens);
+  observerGroup.position.set(-1.3, 0, -5.6);
+  scene.add(observerGroup);
+
+  // =========================================================================
+  // 3. 3D 실사 대형 플랫베드 스턴트 트럭 + 인간 캐터펄트 발사 장치
+  // =========================================================================
+  const truckGroup = new THREE.Group();
+  scene.add(truckGroup);
+
+  const chassisMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.55 });
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.28, metalness: 0.82 });
+  const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.38, metalness: 0.72 });
+  const cabPaintMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.26, metalness: 0.62 });
+  const cabDecalMat = new THREE.MeshStandardMaterial({ map: createCabDecalTexture(), roughness: 0.28, metalness: 0.52 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x0b1628, roughness: 0.08, metalness: 0.92 });
+  const hazardMat = new THREE.MeshStandardMaterial({ map: createHazardTexture(), roughness: 0.5 });
+  const deckMat = new THREE.MeshStandardMaterial({ map: createDeckTexture(), roughness: 0.72, metalness: 0.25 });
+
+  // 메인 섀시 프레임 (꼬리 x=0 ~ 앞범퍼 x=9.4)
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(9.1, 0.34, 2.05), chassisMat);
+  chassis.position.set(4.6, 0.86, 0);
+  chassis.castShadow = true;
+  chassis.receiveShadow = true;
+  truckGroup.add(chassis);
+
+  // 플랫베드 적재함 데크 (x: 0.0 ~ 6.75)
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(6.75, 0.18, 2.52), deckMat);
+  deck.position.set(3.375, 1.15, 0);
+  deck.castShadow = true;
+  deck.receiveShadow = true;
+  truckGroup.add(deck);
+
+  // 적재함 옆면 경계 띠 (위험 줄무늬)
+  [-1.27, 1.27].forEach(zSide => {
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(6.76, 0.16, 0.05), hazardMat);
+    trim.position.set(3.38, 1.14, zSide);
+    truckGroup.add(trim);
+  });
+
+  // 후방 안전 범퍼 & 테일램프
+  const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 2.48), hazardMat);
+  rearBumper.position.set(0.02, 0.68, 0);
+  truckGroup.add(rearBumper);
+
+  const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  [-0.95, 0.95].forEach(zPos => {
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.32), tailLightMat);
+    tl.position.set(-0.02, 0.92, zPos);
+    truckGroup.add(tl);
+  });
+
+  // 트럭 운전석 캐빈 (유럽형 캡오버 대형 트럭, x: 6.95 ~ 9.35)
+  const cabBody = new THREE.Mesh(new THREE.BoxGeometry(2.35, 2.25, 2.48), [
+    cabPaintMat, cabPaintMat, cabPaintMat, cabPaintMat, cabDecalMat, cabDecalMat
+  ]);
+  cabBody.position.set(8.15, 2.18, 0);
+  cabBody.castShadow = true;
+  cabBody.receiveShadow = true;
+  truckGroup.add(cabBody);
+
+  // 루프 에어 디플렉터 (공기역학 스포일러)
+  const deflector = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.55, 2.38), cabPaintMat);
+  deflector.position.set(7.95, 3.45, 0);
+  deflector.rotation.z = -0.22;
+  deflector.castShadow = true;
+  truckGroup.add(deflector);
+
+  // 전면 유리창 & 측면 유리창
+  const windshield = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.95, 2.24), glassMat);
+  windshield.position.set(9.33, 2.66, 0);
+  windshield.rotation.z = 0.08;
+  truckGroup.add(windshield);
+
+  [-1.25, 1.25].forEach(zSide => {
+    const sideWin = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.85, 0.06), glassMat);
+    sideWin.position.set(8.45, 2.66, zSide);
+    truckGroup.add(sideWin);
+    // 사이드 미러
+    const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.46, 0.12), darkMetalMat);
+    mirror.position.set(9.18, 2.55, zSide * 1.15);
+    truckGroup.add(mirror);
+  });
+
+  // 라디에이터 그릴 & 헤드라이트 & 앞범퍼
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.78, 1.78), darkMetalMat);
+  grille.position.set(9.34, 1.66, 0);
+  truckGroup.add(grille);
+
+  const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 2.52), chassisMat);
+  frontBumper.position.set(9.32, 0.95, 0);
+  frontBumper.castShadow = true;
+  truckGroup.add(frontBumper);
+
+  const headLightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  [-0.95, 0.95].forEach(zPos => {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.2, 0.34), headLightMat);
+    hl.position.set(9.46, 1.02, zPos);
+    truckGroup.add(hl);
+  });
+
+  // 연료 탱크 & 배기 파이프
+  const fuelTank = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.8, 16), steelMat);
+  fuelTank.rotation.z = Math.PI / 2;
+  fuelTank.position.set(5.3, 0.68, 1.02);
+  truckGroup.add(fuelTank);
+
+  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.8, 10), steelMat);
+  exhaust.position.set(6.85, 2.35, -1.16);
+  truckGroup.add(exhaust);
+
+  // 바퀴 6개 (전륜 2 + 후륜 복륜 4) — 실제 속도에 맞춰 정확히 회전!
+  const wheelMeshes = [];
+  const WHEEL_RADIUS = 0.54;
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x17191e, roughness: 0.88, metalness: 0.05 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.25, metalness: 0.85 });
+
+  function makeWheel(xPos, zPos, width) {
+    const wg = new THREE.Group();
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(WHEEL_RADIUS, WHEEL_RADIUS, width, 24), tireMat);
+    tire.rotation.x = Math.PI / 2;
+    tire.castShadow = true;
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(WHEEL_RADIUS * 0.56, WHEEL_RADIUS * 0.56, width + 0.03, 14), rimMat);
+    rim.rotation.x = Math.PI / 2;
+    // 회전이 눈에 보이도록 스포크 볼트 바 추가
+    const spoke1 = new THREE.Mesh(new THREE.BoxGeometry(WHEEL_RADIUS * 0.92, 0.08, width + 0.06), darkMetalMat);
+    const spoke2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, WHEEL_RADIUS * 0.92, width + 0.06), darkMetalMat);
+    wg.add(tire, rim, spoke1, spoke2);
+    wg.position.set(xPos, WHEEL_RADIUS, zPos);
+    truckGroup.add(wg);
+    wheelMeshes.push(wg);
+  }
+  [1.45, 2.85].forEach(xAxle => {
+    makeWheel(xAxle, 1.12, 0.44);
+    makeWheel(xAxle, -1.12, 0.44);
+  });
+  makeWheel(8.05, 1.12, 0.36);
+  makeWheel(8.05, -1.12, 0.36);
+
+  // --- 인간 캐터펄트 발사 레일 & 공압 장치 (DD Squad 스턴트 리그 재현) ---
+  const railFrame = new THREE.Group();
+  // 쌍둥이 강철 I-빔 가이드 레일
+  [-0.46, 0.46].forEach(zRail => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.14, 0.12), steelMat);
+    rail.position.set(3.05, 1.38, zRail);
+    rail.castShadow = true;
+    railFrame.add(rail);
+  });
+  // 레일 지지대 & 측면 안전 프레임
+  for (let rx = 0.4; rx <= 5.8; rx += 1.35) {
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 1.25), darkMetalMat);
+    tie.position.set(rx, 1.28, 0);
+    railFrame.add(tie);
+  }
+  // 공압 발사 실린더 + 압력 탱크 (적재함 앞쪽)
+  const tankMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.35, metalness: 0.45 });
+  [-0.78, 0.78].forEach(zTank => {
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 2.2, 16), tankMat);
+    cyl.rotation.z = Math.PI / 2;
+    cyl.position.set(4.8, 1.56, zTank);
+    cyl.castShadow = true;
+    railFrame.add(cyl);
+  });
+  // 레일 상태 LED 바
+  const railLedMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  [-0.55, 0.55].forEach(zLed => {
+    const led = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.04, 0.03), railLedMat);
+    led.position.set(3.0, 1.46, zLed);
+    railFrame.add(led);
+  });
+  // 후방 끝단 미세 상승 램프 립
+  const rearRamp = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.09, 1.18), hazardMat);
+  rearRamp.position.set(0.24, 1.36, 0);
+  rearRamp.rotation.z = -0.14;
+  railFrame.add(rearRamp);
+  truckGroup.add(railFrame);
+
+  // 슬라이딩 캐터펄트 발사 썰매 (Sled)
+  const sledGroup = new THREE.Group();
+  const sledBase = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.12, 1.05), darkMetalMat);
+  sledBase.position.y = 0.06;
+  sledBase.castShadow = true;
+  const sledBack = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.95, 0.78), tankMat);
+  sledBack.position.set(0.45, 0.56, 0);
+  sledBack.rotation.z = -0.15;
+  sledBack.castShadow = true;
+  const sledSeat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.12, 0.72), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 }));
+  sledSeat.position.set(0.12, 0.16, 0);
+  sledGroup.add(sledBase, sledBack, sledSeat);
+  sledGroup.position.set(2.5, 1.44, 0);
+  truckGroup.add(sledGroup);
+
+  // =========================================================================
+  // 4. 관절형 3D 스턴트맨 캐릭터 (헬멧 + 보호대 슈트 + 동적 애니메이션)
+  // =========================================================================
+  const stuntmanGroup = new THREE.Group();
+  scene.add(stuntmanGroup);
+
+  const suitMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.65, metalness: 0.12 });
+  const armorMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35, metalness: 0.35 });
+  const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3, metalness: 0.2 });
+  const helmetMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.15, metalness: 0.4 });
+  const visorMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.05, metalness: 0.95 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.7 });
+
+  const bodyRoot = new THREE.Group();
+  stuntmanGroup.add(bodyRoot);
+
+  // 골반/허리 (발바닥 y=0 기준 약 0.92m)
+  const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.36), suitMat);
+  pelvis.position.set(0, 0.92, 0);
+  pelvis.castShadow = true;
+  bodyRoot.add(pelvis);
+
+  // 상체
+  const torsoGroup = new THREE.Group();
+  torsoGroup.position.set(0, 1.02, 0);
+  bodyRoot.add(torsoGroup);
+
+  const chest = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.52, 0.42), suitMat);
+  chest.position.set(0, 0.26, 0);
+  chest.castShadow = true;
+  const chestArmor = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.32, 0.36), armorMat);
+  chestArmor.position.set(0, 0.30, 0);
+  chestArmor.castShadow = true;
+  const highVisStripe = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.06, 0.38), stripeMat);
+  highVisStripe.position.set(0, 0.28, 0);
+  torsoGroup.add(chest, chestArmor, highVisStripe);
+
+  // 머리 (풀페이스 스턴트 헬멧)
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 0.64, 0);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.165, 18, 16), helmetMat);
+  helmet.scale.set(1.08, 1.02, 0.96);
+  helmet.castShadow = true;
+  const helmetStripe = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.08), armorMat);
+  helmetStripe.position.set(0, 0.14, 0);
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.24), visorMat);
+  visor.position.set(-0.12, 0.02, 0);
+  headGroup.add(helmet, helmetStripe, visor);
+  torsoGroup.add(headGroup);
+
+  // 팔 (좌/우 관절)
+  function makeArm(zSign) {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(0, 0.46, zSign * 0.27);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.054, 0.32, 10), suitMat);
+    upper.position.y = -0.15;
+    upper.castShadow = true;
+    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), armorMat);
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.30;
+    const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.044, 0.28, 10), suitMat);
+    lower.position.y = -0.14;
+    lower.castShadow = true;
+    const glove = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 8), armorMat);
+    glove.position.y = -0.29;
+    elbow.add(lower, glove);
+    shoulder.add(upper, pad, elbow);
+    torsoGroup.add(shoulder);
+    return { shoulder, elbow };
+  }
+  const leftArm = makeArm(1);
+  const rightArm = makeArm(-1);
+
+  // 다리 (좌/우 관절)
+  function makeLeg(zSign) {
+    const hip = new THREE.Group();
+    hip.position.set(0, 0.88, zSign * 0.12);
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.068, 0.44, 10), suitMat);
+    thigh.position.y = -0.22;
+    thigh.castShadow = true;
+    const knee = new THREE.Group();
+    knee.position.y = -0.44;
+    const kneePad = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 10), armorMat);
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.054, 0.42, 10), suitMat);
+    shin.position.y = -0.21;
+    shin.castShadow = true;
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.11, 0.12), bootMat);
+    boot.position.set(-0.04, -0.40, 0);
+    boot.castShadow = true;
+    knee.add(kneePad, shin, boot);
+    hip.add(thigh, knee);
+    bodyRoot.add(hip);
+    return { hip, knee };
+  }
+  const leftLeg = makeLeg(1);
+  const rightLeg = makeLeg(-1);
+
+  function poseStuntman(phys) {
+    bodyRoot.position.set(0, 0, 0);
+    bodyRoot.rotation.set(0, 0, 0);
+    torsoGroup.rotation.set(0, 0, 0);
+    leftLeg.hip.rotation.set(0, 0, 0);
+    rightLeg.hip.rotation.set(0, 0, 0);
+    leftLeg.knee.rotation.set(0, 0, 0);
+    rightLeg.knee.rotation.set(0, 0, 0);
+    leftArm.shoulder.rotation.set(0, 0, 0);
+    rightArm.shoulder.rotation.set(0, 0, 0);
+    leftArm.elbow.rotation.set(0, 0, 0);
+    rightArm.elbow.rotation.set(0, 0, 0);
+
+    if (phys.phase === 'approach' || phys.phase === 'accel') {
+      // 캐터펄트 시트에 밀착해 앉아 발사 대기/가속 중 (뒤쪽 -x 방향을 향함)
+      bodyRoot.position.set(0.16, -0.60, 0);
+      torsoGroup.rotation.z = phys.phase === 'accel' ? -0.22 : -0.10;
+      leftLeg.hip.rotation.z = -1.32;
+      rightLeg.hip.rotation.z = -1.32;
+      leftLeg.knee.rotation.z = 1.05;
+      rightLeg.knee.rotation.z = 1.05;
+      leftArm.shoulder.rotation.z = -0.65;
+      rightArm.shoulder.rotation.z = -0.65;
+      leftArm.shoulder.rotation.x = -0.28;
+      rightArm.shoulder.rotation.x = 0.28;
+      leftArm.elbow.rotation.z = -0.9;
+      rightArm.elbow.rotation.z = -0.9;
+    } else if (phys.phase === 'flight') {
+      // 공중 비행: 자연스럽게 다리를 펴며 착지 자세로 전환
+      const f = Math.min(1, phys.t / Math.max(phys.tLand, 0.1));
+      const tuck = 1 - f;
+      bodyRoot.position.y = -0.15 * tuck;
+      torsoGroup.rotation.z = -0.15 * tuck + 0.08 * f;
+      leftLeg.hip.rotation.z = -0.75 * tuck - 0.12 * f;
+      rightLeg.hip.rotation.z = -0.55 * tuck + 0.10 * f;
+      leftLeg.knee.rotation.z = 0.95 * tuck + 0.22 * f;
+      rightLeg.knee.rotation.z = 0.85 * tuck + 0.18 * f;
+      // 균형 잡기 위해 팔 벌림
+      leftArm.shoulder.rotation.x = 0.55 + 0.25 * Math.sin(f * Math.PI);
+      rightArm.shoulder.rotation.x = -(0.55 + 0.25 * Math.sin(f * Math.PI));
+      leftArm.shoulder.rotation.z = -0.25;
+      rightArm.shoulder.rotation.z = -0.25;
+      leftArm.elbow.rotation.z = -0.45;
+      rightArm.elbow.rotation.z = -0.45;
+    } else {
+      // 착지 후
+      const u = phys.t - phys.tLand;
+      if (phys.landingSafe) {
+        // 무릎 굽혀 충격 흡수 후 당당하게 서서 만세!
+        const absorb = Math.exp(-u * 6.5) * Math.sin(Math.min(u * 10, Math.PI));
+        bodyRoot.position.y = -0.24 * absorb;
+        torsoGroup.rotation.z = 0.22 * absorb;
+        leftLeg.hip.rotation.z = -0.55 * absorb - 0.06;
+        rightLeg.hip.rotation.z = -0.55 * absorb + 0.06;
+        leftLeg.knee.rotation.z = 1.05 * absorb;
+        rightLeg.knee.rotation.z = 1.05 * absorb;
+        const cheer = Math.min(1, Math.max(0, (u - 0.35) / 0.45));
+        leftArm.shoulder.rotation.x = 0.35 + cheer * 2.15;
+        rightArm.shoulder.rotation.x = -(0.35 + cheer * 2.15);
+        leftArm.elbow.rotation.x = -cheer * 0.25;
+        rightArm.elbow.rotation.x = cheer * 0.25;
+      } else {
+        // 속도 불일치: 지면과 충돌 후 구르기/미끄러짐!
+        const dir = phys.vNet >= 0 ? -1 : 1;
+        const rollAngle = dir * Math.min(phys.slideProgress * Math.PI * 1.45, Math.PI * 0.52);
+        bodyRoot.position.y = 0.22 * (1 - Math.min(1, phys.slideProgress * 1.3)) + 0.16;
+        bodyRoot.rotation.z = rollAngle;
+        leftLeg.hip.rotation.z = -0.45;
+        rightLeg.hip.rotation.z = 0.25;
+        leftLeg.knee.rotation.z = 0.65;
+        rightLeg.knee.rotation.z = 0.55;
+        leftArm.shoulder.rotation.x = 0.85;
+        rightArm.shoulder.rotation.x = -0.85;
+      }
+    }
+  }
+
+  // 공압 발사 연기 / 착지 먼지 파티클 (간단 경량 풀)
+  const puffGroup = new THREE.Group();
+  scene.add(puffGroup);
+  const puffGeo = new THREE.SphereGeometry(0.24, 10, 8);
+  const puffList = [];
+  for (let i = 0; i < 14; i++) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0 });
+    const mesh = new THREE.Mesh(puffGeo, mat);
+    puffGroup.add(mesh);
+    puffList.push({ mesh, mat });
+  }
+
+  function updatePuffs(phys) {
+    // 발사 직후 (t in [-0.15, 0.55]) 공압 연기 표현
+    for (let i = 0; i < 8; i++) {
+      const p = puffList[i];
+      const dt = phys.t - (-0.08 + i * 0.025);
+      if (dt > 0 && dt < 0.55 && state.vLaunchKmh > 5) {
+        const k = dt / 0.55;
+        p.mesh.visible = true;
+        p.mesh.position.set(
+          phys.truckTailX + 0.2 - dt * 2.5 - (i % 3) * 0.25,
+          1.45 + Math.sin(i * 2.1) * 0.2 + dt * 0.9,
+          (i % 2 === 0 ? 1 : -1) * (0.2 + dt * 0.6)
+        );
+        const sc = 0.6 + k * 2.2;
+        p.mesh.scale.setScalar(sc);
+        p.mat.color.setHex(0xf1f5f9);
+        p.mat.opacity = (1 - k) * 0.42;
+      } else {
+        p.mesh.visible = false;
+      }
+    }
+    // 착지 먼지 (t >= tLand)
+    for (let i = 8; i < 14; i++) {
+      const p = puffList[i];
+      const idx = i - 8;
+      const dt = phys.t - phys.tLand - idx * 0.03;
+      if (dt > 0 && dt < 0.65) {
+        const k = dt / 0.65;
+        const spread = phys.landingSafe ? 0.9 : 2.2;
+        p.mesh.visible = true;
+        p.mesh.position.set(
+          phys.humanX + Math.cos(idx * 1.1) * dt * spread,
+          0.16 + dt * (phys.landingSafe ? 0.55 : 1.25),
+          Math.sin(idx * 1.4) * dt * spread
+        );
+        p.mesh.scale.setScalar(0.5 + k * (phys.landingSafe ? 1.3 : 2.5));
+        p.mat.color.setHex(phys.landingSafe ? 0xd6d3d1 : 0xfca5a5);
+        p.mat.opacity = (1 - k) * (phys.landingSafe ? 0.28 : 0.48);
+      } else {
+        p.mesh.visible = false;
+      }
+    }
+  }
+
+  // =========================================================================
+  // 5. 듀얼 레이어 3D 속도 벡터 화살표 & 궤적선 (Layer 1: 지면 / Layer 2: 트럭)
+  // =========================================================================
+  function createArrow3D(colorHex, layer) {
+    const group = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1, 10), mat);
+    shaft.rotation.z = -Math.PI / 2;
+    shaft.position.x = 0.5;
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.55, 12), mat);
+    head.rotation.z = -Math.PI / 2;
+    head.position.x = 1.0;
+    group.add(shaft, head);
+    setLayerRecursive(group, layer);
+    return { group, shaft, head, mat };
+  }
+
+  function setArrowLength(arrow, vxMs, scale) {
+    const len = Math.abs(vxMs) * scale;
+    if (len < 0.22) {
+      arrow.group.visible = false;
+      return;
+    }
+    arrow.group.visible = true;
+    const dir = vxMs >= 0 ? 1 : -1;
+    arrow.group.scale.x = dir;
+    const shaftLen = Math.max(0.12, len - 0.5);
+    arrow.shaft.scale.y = shaftLen;
+    arrow.shaft.position.x = shaftLen * 0.5;
+    arrow.head.position.x = shaftLen + 0.25;
+  }
+
+  // Layer 1 (지면 관점 전용 오버레이)
+  const groundOverlay = new THREE.Group();
+  scene.add(groundOverlay);
+  const arrowGroundTruck = createArrow3D(0x38bdf8, 1);
+  const arrowGroundHuman = createArrow3D(0x10b981, 1);
+  groundOverlay.add(arrowGroundTruck.group, arrowGroundHuman.group);
+
+  // 수평속도 0 일 때 나타나는 에메랄드 빛 제로-속도 링 (Layer 1)
+  const zeroRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.78, 0.055, 12, 32),
+    new THREE.MeshBasicMaterial({ color: 0x34d399 })
+  );
+  zeroRing.rotation.x = Math.PI / 2;
+  setLayerRecursive(zeroRing, 1);
+  groundOverlay.add(zeroRing);
+
+  // Layer 2 (트럭 관점 전용 오버레이 — truckGroup에 부착하면 트럭과 함께 이동!)
+  const truckOverlay = new THREE.Group();
+  truckGroup.add(truckOverlay);
+  const arrowTruckHuman = createArrow3D(0xf97316, 2);
+  const arrowTruckGround1 = createArrow3D(0x38bdf8, 2);
+  const arrowTruckGround2 = createArrow3D(0x38bdf8, 2);
+  truckOverlay.add(arrowTruckHuman.group, arrowTruckGround1.group, arrowTruckGround2.group);
+
+  // 3D 궤적선 (Layer 1: 지면 기준 궤적 / Layer 2: 트럭 기준 포물선 궤적)
+  const TRAIL_SAMPLES = 48;
+  const groundTrailPos = new Float32Array(TRAIL_SAMPLES * 3);
+  const groundTrailGeo = new THREE.BufferGeometry();
+  groundTrailGeo.setAttribute('position', new THREE.BufferAttribute(groundTrailPos, 3));
+  const groundTrailLine = new THREE.Line(
+    groundTrailGeo,
+    new THREE.LineBasicMaterial({ color: 0x34d399, linewidth: 2 })
+  );
+  setLayerRecursive(groundTrailLine, 1);
+  scene.add(groundTrailLine);
+
+  const groundDots = [];
+  const gDotGeo = new THREE.SphereGeometry(0.11, 10, 8);
+  const gDotMat = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+  for (let i = 0; i < 16; i++) {
+    const d = new THREE.Mesh(gDotGeo, gDotMat);
+    setLayerRecursive(d, 1);
+    scene.add(d);
+    groundDots.push(d);
+  }
+
+  const truckTrailPos = new Float32Array(TRAIL_SAMPLES * 3);
+  const truckTrailGeo = new THREE.BufferGeometry();
+  truckTrailGeo.setAttribute('position', new THREE.BufferAttribute(truckTrailPos, 3));
+  const truckTrailLine = new THREE.Line(
+    truckTrailGeo,
+    new THREE.LineBasicMaterial({ color: 0xfb923c, linewidth: 2 })
+  );
+  setLayerRecursive(truckTrailLine, 2);
+  truckGroup.add(truckTrailLine);
+
+  const truckDots = [];
+  const tDotMat = new THREE.MeshBasicMaterial({ color: 0xfb923c });
+  for (let i = 0; i < 16; i++) {
+    const d = new THREE.Mesh(gDotGeo, tDotMat);
+    setLayerRecursive(d, 2);
+    truckGroup.add(d);
+    truckDots.push(d);
+  }
+
+  function updateTrailsAndVectors(phys) {
+    const vecScale = 0.20;
+
+    // 1) 3D 벡터 업데이트
+    if (state.showVectors) {
+      // 지면 관점: 트럭 속도 벡터
+      arrowGroundTruck.group.position.set(phys.truckTailX + 4.8, 3.85, 0);
+      setArrowLength(arrowGroundTruck, phys.vt, vecScale);
+
+      // 지면 관점: 스턴트맨 속도 벡터
+      arrowGroundHuman.group.position.set(phys.humanX, phys.humanY + 2.05, 0);
+      const isZeroNow = phys.phase === 'flight' && Math.abs(phys.humanVxG) <= SAFE_LAND_MS;
+      arrowGroundHuman.mat.color.setHex(
+        phys.phase === 'flight'
+          ? (phys.landingSafe ? 0x34d399 : 0xf87171)
+          : 0x38bdf8
+      );
+      setArrowLength(arrowGroundHuman, phys.humanVxG, vecScale);
+
+      zeroRing.visible = isZeroNow;
+      if (isZeroNow) {
+        zeroRing.position.set(phys.humanX, phys.humanY + 1.0, 0);
+        const pulse = 1 + 0.12 * Math.sin(performance.now() * 0.008);
+        zeroRing.scale.setScalar(pulse);
+      }
+
+      // 트럭 관점: 스턴트맨 상대속도 벡터 (truckGroup 로컬 좌표)
+      arrowTruckHuman.group.position.set(phys.humanRelX, phys.humanY + 2.05, 0);
+      setArrowLength(arrowTruckHuman, phys.humanVxT, vecScale);
+
+      // 트럭 관점: 뒤로 스쳐 지나가는 지면 속도 벡터 (활주로 바닥 위)
+      arrowTruckGround1.group.position.set(-1.5, 0.28, 3.1);
+      arrowTruckGround2.group.position.set(-7.5, 0.28, 3.1);
+      setArrowLength(arrowTruckGround1, -phys.vt, vecScale);
+      setArrowLength(arrowTruckGround2, -phys.vt, vecScale);
+    } else {
+      arrowGroundTruck.group.visible = false;
+      arrowGroundHuman.group.visible = false;
+      zeroRing.visible = false;
+      arrowTruckHuman.group.visible = false;
+      arrowTruckGround1.group.visible = false;
+      arrowTruckGround2.group.visible = false;
+    }
+
+    // 2) 3D 궤적선 (발사 시점 t=0 ~ 현재 비행 시점 min(t, tLand))
+    const showFlightTrail = state.showTrails && phys.t >= 0;
+    groundTrailLine.visible = showFlightTrail;
+    truckTrailLine.visible = showFlightTrail;
+
+    if (showFlightTrail) {
+      const tMax = Math.min(phys.t, phys.tLand);
+      gDotMat.color.setHex(phys.landingSafe ? 0x34d399 : 0xf87171);
+      groundTrailLine.material.color.setHex(phys.landingSafe ? 0x34d399 : 0xf87171);
+
+      for (let i = 0; i < TRAIL_SAMPLES; i++) {
+        const ti = (i / (TRAIL_SAMPLES - 1)) * tMax;
+        const yi = RELEASE_Y + RELEASE_VY * ti - 0.5 * G * ti * ti + 0.92;
+        const xg = phys.vNet * ti;
+        const xt = -phys.vl * ti;
+
+        groundTrailPos[i * 3] = xg;
+        groundTrailPos[i * 3 + 1] = yi;
+        groundTrailPos[i * 3 + 2] = 0;
+
+        truckTrailPos[i * 3] = xt;
+        truckTrailPos[i * 3 + 1] = yi;
+        truckTrailPos[i * 3 + 2] = 0;
+      }
+      groundTrailGeo.attributes.position.needsUpdate = true;
+      truckTrailGeo.attributes.position.needsUpdate = true;
+
+      for (let j = 0; j < groundDots.length; j++) {
+        const tj = (j / (groundDots.length - 1)) * phys.tLand;
+        const vis = tj <= tMax + 0.001;
+        groundDots[j].visible = vis;
+        truckDots[j].visible = vis;
+        if (vis) {
+          const yj = RELEASE_Y + RELEASE_VY * tj - 0.5 * G * tj * tj + 0.92;
+          groundDots[j].position.set(phys.vNet * tj, yj, 0);
+          truckDots[j].position.set(-phys.vl * tj, yj, 0);
+        }
+      }
+    } else {
+      groundDots.forEach(d => (d.visible = false));
+      truckDots.forEach(d => (d.visible = false));
+    }
+  }
+
+  // =========================================================================
+  // 6. 카메라 위치 계산 (지면 고정 카메라 vs 트럭 탑승 카메라)
+  // =========================================================================
+  function getCameraOffset(isTruckCam, isDual) {
+    let baseDist, baseYaw, basePitch;
+    if (state.camAngle === 'side') {
+      baseDist = isTruckCam ? (isDual ? 31 : 29) : (isDual ? 25 : 24);
+      baseYaw = 0;
+      basePitch = 0.09;
+    } else if (state.camAngle === 'cinema') {
+      baseDist = isTruckCam ? (isDual ? 28 : 26) : (isDual ? 22 : 21);
+      baseYaw = isTruckCam ? -0.42 : 0.34;
+      basePitch = 0.21;
+    } else {
+      // top
+      baseDist = isTruckCam ? 35 : 30;
+      baseYaw = 0;
+      basePitch = 0.85;
+    }
+
+    const dist = baseDist * state.zoomScale;
+    const yaw = baseYaw + state.orbitYaw;
+    const pitch = Math.max(0.03, Math.min(1.25, basePitch + state.orbitPitch));
+    return new THREE.Vector3(
+      Math.sin(yaw) * Math.cos(pitch) * dist,
+      Math.sin(pitch) * dist,
+      Math.cos(yaw) * Math.cos(pitch) * dist
+    );
+  }
+
+  function updateCameras(phys) {
+    const isDual = state.viewMode === 'dual';
+    // 지면 카메라: 도로 위 발사 지점(x ≈ +1.2m)에 단단히 고정! (트럭을 따라 패닝하지 않음)
+    const gTarget = new THREE.Vector3(1.2, 2.0, 0);
+    const gOff = getCameraOffset(false, isDual);
+    camGround.position.copy(gTarget).add(gOff);
+    camGround.lookAt(gTarget);
+
+    // 트럭 카메라: 트럭 좌표계에 단단히 고정! (트럭 뒤쪽 포물선 영역이 한눈에 들어오도록 오프셋)
+    const tTarget = new THREE.Vector3(phys.truckTailX - 3.6, 2.0, 0);
+    const tOff = getCameraOffset(true, isDual);
+    camTruck.position.copy(tTarget).add(tOff);
+    camTruck.lookAt(tTarget);
+
+    // 그림자 카메라도 현재 장면을 따라 부드럽게 커버
+    const shadowCenterX = state.viewMode === 'truck' ? phys.truckTailX : (phys.truckTailX * 0.45);
+    sunLight.position.set(shadowCenterX + 42, 65, 48);
+    sunLight.target.position.set(shadowCenterX, 0, 0);
+    sunLight.target.updateMatrixWorld();
+  }
+
+  // =========================================================================
+  // 7. DOM UI 연결 & 실시간 설명 카드 갱신
+  // =========================================================================
+  const el = {
+    splitDivider: document.getElementById('split-divider'),
+    hudLeft: document.getElementById('hud-left'),
+    hudRight: document.getElementById('hud-right'),
+    phaseDot: document.getElementById('phase-dot'),
+    phaseText: document.getElementById('phase-text'),
+    timeReadout: document.getElementById('time-readout'),
+    hudGTruck: document.getElementById('hud-g-truck'),
+    hudGHuman: document.getElementById('hud-g-human'),
+    hudGPos: document.getElementById('hud-g-pos'),
+    hudGNote: document.getElementById('hud-g-note'),
+    hudTHuman: document.getElementById('hud-t-human'),
+    hudTGround: document.getElementById('hud-t-ground'),
+    hudTPos: document.getElementById('hud-t-pos'),
+    hudTNote: document.getElementById('hud-t-note'),
+    safetyToast: document.getElementById('safety-toast'),
+    btnPlay: document.getElementById('btn-play'),
+    btnReplay: document.getElementById('btn-replay'),
+    btnJumpLaunch: document.getElementById('btn-jump-launch'),
+    btnResetCam: document.getElementById('btn-reset-cam'),
+    scrubber: document.getElementById('time-scrubber'),
+    scrubVal: document.getElementById('scrub-val'),
+    sliderTruck: document.getElementById('slider-vtruck'),
+    sliderLaunch: document.getElementById('slider-vlaunch'),
+    lblTruck: document.getElementById('lbl-vtruck'),
+    lblLaunch: document.getElementById('lbl-vlaunch'),
+    vecEqText: document.getElementById('vec-eq-text'),
+    badgeResultState: document.getElementById('badge-result-state'),
+    barTruck: document.getElementById('bar-truck'),
+    barLaunch: document.getElementById('bar-launch'),
+    barNet: document.getElementById('bar-net'),
+    numTruck: document.getElementById('num-truck'),
+    numLaunch: document.getElementById('num-launch'),
+    numNet: document.getElementById('num-net'),
+    cardGVel: document.getElementById('card-g-vel'),
+    cardGTraj: document.getElementById('card-g-traj'),
+    cardGDesc: document.getElementById('card-g-desc'),
+    cardTVel: document.getElementById('card-t-vel'),
+    cardTTraj: document.getElementById('card-t-traj'),
+    cardTDesc: document.getElementById('card-t-desc')
+  };
+
+  function fmtSigned(num, digits = 1) {
+    const abs = Math.abs(num);
+    if (abs < 0.05) return (0).toFixed(digits);
+    return (num > 0 ? '+' : '-') + abs.toFixed(digits);
+  }
+
+  function setBar(barEl, valKmh) {
+    const maxKmh = 120;
+    const pct = Math.min(50, (Math.abs(valKmh) / maxKmh) * 50);
+    if (Math.abs(valKmh) < 0.5) {
+      barEl.style.left = 'calc(50% - 3px)';
+      barEl.style.width = '6px';
+    } else if (valKmh > 0) {
+      barEl.style.left = '50%';
+      barEl.style.width = pct + '%';
+    } else {
+      barEl.style.left = (50 - pct) + '%';
+      barEl.style.width = pct + '%';
+    }
+  }
+
+  function updateStaticParamUI() {
+    const vtK = state.vTruckKmh;
+    const vlK = state.vLaunchKmh;
+    const netK = vtK - vlK;
+    const vtMs = vtK / 3.6;
+    const vlMs = vlK / 3.6;
+    const netMs = netK / 3.6;
+    const isSafe = Math.abs(netMs) <= SAFE_LAND_MS;
+
+    el.lblTruck.textContent = `+${vtK} km/h (+${vtMs.toFixed(1)} m/s)`;
+    el.lblLaunch.textContent = `-${vlK} km/h (-${vlMs.toFixed(1)} m/s)`;
+
+    el.vecEqText.textContent = `v(인간, 지면) = (+${vtK}) + (-${vlK}) = ${fmtSigned(netK, 1)} km/h (${fmtSigned(netMs, 1)} m/s)`;
+    el.numTruck.textContent = `+${vtK} km/h`;
+    el.numLaunch.textContent = `-${vlK} km/h`;
+    el.numNet.textContent = `${fmtSigned(netK, 1)} km/h`;
+    el.numNet.style.color = isSafe ? 'var(--emerald)' : 'var(--red)';
+
+    setBar(el.barTruck, vtK);
+    setBar(el.barLaunch, -vlK);
+    setBar(el.barNet, netK);
+    el.barNet.className = 'vec-fill ' + (isSafe ? 'emerald' : 'red');
+
+    if (isSafe) {
+      el.badgeResultState.textContent = '✅ 완전 상쇄 (안전 착지)';
+      el.badgeResultState.style.color = 'var(--emerald)';
+      el.safetyToast.className = 'safety-toast safe';
+      el.safetyToast.textContent = `✅ 지면 기준 수평 속력 ${Math.abs(netK).toFixed(1)} km/h — 제자리 안전 수직 착지!`;
+    } else {
+      const dirTxt = netK > 0 ? '앞쪽(+)' : '뒤쪽(-)';
+      el.badgeResultState.textContent = `⚠️ ${dirTxt} 잔여속력 ${Math.abs(netK).toFixed(0)} km/h`;
+      el.badgeResultState.style.color = 'var(--red)';
+      el.safetyToast.className = 'safety-toast danger';
+      el.safetyToast.textContent = `⚠️ 착지 위험! 지면 기준 ${dirTxt}으로 ${Math.abs(netK).toFixed(1)} km/h 충돌`;
+    }
+
+    // 2가지 관점 설명 카드 동적 갱신
+    el.cardGVel.textContent = `${fmtSigned(netK, 1)} km/h (${fmtSigned(netMs, 1)} m/s)`;
+    el.cardGVel.style.color = isSafe ? 'var(--emerald)' : 'var(--red)';
+    el.cardTVel.textContent = `-${vlK} / -${vtK} km/h`;
+
+    if (Math.abs(netK) < 1) {
+      el.cardGTraj.textContent = '제자리 수직 낙하 (수평 이동 0 m)';
+      el.cardGDesc.innerHTML =
+        `트럭이 앞으로 <b>+${vtK} km/h</b>로 달리지만, 캐터펄트가 뒤로 정확히 <b>-${vlK} km/h</b>로 발사하므로 지면 기준 수평 속도가 <b>(+${vtK}) + (-${vlK}) = 0 km/h</b>로 완전히 상쇄됩니다. 도로 위 관찰자가 보면 트럭만 앞으로 빠져나가고 스턴트맨은 <b>공중에 잠시 멈춘 뒤 제자리에 수직으로 뚝 떨어집니다</b>.`;
+    } else if (netK > 0) {
+      el.cardGTraj.textContent = `앞쪽(+) 포물선 낙하`;
+      el.cardGDesc.innerHTML =
+        `후방 발사 속력(${vlK} km/h)이 트럭 속력(${vtK} km/h)보다 작아 전진 관성이 완전히 상쇄되지 않습니다. 발사 후에도 지면 기준 <b>+${netK.toFixed(0)} km/h</b>로 앞으로 날아가며 착지 시 아스팔트 위로 굴러 위험합니다.`;
+    } else {
+      el.cardGTraj.textContent = `뒤쪽(-) 포물선 낙하`;
+      el.cardGDesc.innerHTML =
+        `후방 발사 속력(${vlK} km/h)이 트럭 속력(${vtK} km/h)보다 커서 발사 후에도 지면 기준 <b>${netK.toFixed(0)} km/h</b>로 뒤쪽으로 튕겨 나갑니다. ${vtK === 0 ? '정지한 트럭에서 인간 대포를 쏜 것과 같습니다.' : '지면과 큰 상대속도로 부딪혀 위험합니다.'}`;
+    }
+
+    if (vlK === 0) {
+      el.cardTTraj.textContent = '트럭 위 제자리 낙하';
+    } else {
+      el.cardTTraj.textContent = `뒤쪽(-${vlK} km/h) 수평 포물선`;
+    }
+
+    if (Math.abs(netK) < 1 && vtK > 0) {
+      el.cardTDesc.innerHTML =
+        `트럭 위에서는 <b>트럭이 정지해 있고</b>, 아래 아스팔트 도로가 뒤로 <b>-${vtK} km/h</b>로 빠르게 스쳐 지나갑니다. 스턴트맨 역시 뒤로 <b>-${vlK} km/h</b>의 포물선을 그리며 날아가므로, <b>발이 도로에 닿는 순간 스턴트맨과 도로의 속도가 완벽히 일치(상대속도 0)</b>하여 미끄러지지 않고 안전하게 착지합니다!`;
+    } else {
+      el.cardTDesc.innerHTML =
+        `트럭 위 관찰자가 보면 도로는 뒤로 <b>-${vtK} km/h</b>로 흐르고, 스턴트맨은 뒤로 <b>-${vlK} km/h</b>로 포물선을 그리며 날아갑니다. 두 속도의 차이 <b>(${fmtSigned(netK, 0)} km/h)</b>만큼 도로와 속도 차가 남아 착지 순간 미끄러지거나 넘어지게 됩니다.`;
+    }
+
+    // 프리셋 버튼 강조 동기화
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      const [pv, pl] = btn.dataset.preset.split(',').map(Number);
+      btn.classList.toggle('active-blue', pv === vtK && pl === vlK);
+    });
+  }
+
+  function updateHUD(phys) {
+    el.timeReadout.textContent = `t = ${phys.t >= 0 ? '+' : ''}${phys.t.toFixed(2)} s`;
+    el.scrubber.value = phys.t.toFixed(3);
+    el.scrubVal.textContent = `${phys.t >= 0 ? '+' : ''}${phys.t.toFixed(2)} s`;
+
+    if (phys.phase === 'approach') {
+      el.phaseDot.style.background = '#38bdf8';
+      el.phaseText.textContent = '① 트럭 등속 주행 중 (발사 대기)';
+      railLedMat.color.setHex(0x38bdf8);
+    } else if (phys.phase === 'accel') {
+      el.phaseDot.style.background = '#f59e0b';
+      el.phaseText.textContent = '② 캐터펄트 후방 가속! (수평속도 상쇄 중)';
+      railLedMat.color.setHex(0xf59e0b);
+    } else if (phys.phase === 'flight') {
+      el.phaseDot.style.background = phys.landingSafe ? '#34d399' : '#f87171';
+      el.phaseText.textContent = phys.landingSafe
+        ? '③ 분리·비행 — 지면 기준 제자리 수직 낙하!'
+        : '③ 분리·비행 — 잔여 수평속도 존재!';
+      railLedMat.color.setHex(0x34d399);
+    } else {
+      el.phaseDot.style.background = phys.landingSafe ? '#34d399' : '#ef4444';
+      el.phaseText.textContent = phys.landingSafe
+        ? '④ 착지 성공! (상대속도 상쇄 실증 완료)'
+        : '④ 착지 충격! (속도 불일치로 미끄러짐)';
+      railLedMat.color.setHex(0x64748b);
+    }
+
+    const gTruckK = phys.vt * 3.6;
+    const gHumanK = phys.humanVxG * 3.6;
+    const tHumanK = phys.humanVxT * 3.6;
+
+    el.hudGTruck.textContent = `+${gTruckK.toFixed(1)} km/h`;
+    el.hudGHuman.textContent = `${fmtSigned(gHumanK, 1)} km/h`;
+    el.hudGHuman.className = 'hud-val mono ' + (
+      phys.phase === 'flight' ? (phys.landingSafe ? 'emerald' : 'red') : 'sky'
+    );
+    el.hudGPos.textContent = `x = ${fmtSigned(phys.humanX, 1)} m, y = ${phys.humanY.toFixed(2)} m`;
+
+    el.hudTHuman.textContent = `${fmtSigned(tHumanK, 1)} km/h`;
+    el.hudTGround.textContent = `${fmtSigned(-gTruckK, 1)} km/h`;
+    el.hudTPos.textContent = `Δx = ${fmtSigned(phys.humanRelX, 1)} m`;
+
+    if (phys.phase === 'flight' && phys.landingSafe) {
+      el.hudGNote.innerHTML = '지금! 수평속도 <b>≈ 0 km/h</b> → 도로 위 <b>0m 지점에 수직 낙하</b> 중!';
+      el.hudTNote.innerHTML = '지금! 스턴트맨과 도로가 <b>같은 속도로 뒤로 이동</b> (포물선 궤적)!';
+    } else if (phys.phase === 'accel') {
+      el.hudGNote.innerHTML = '캐터펄트가 뒤로 밀어 스턴트맨의 지면 속도가 <b>급격히 감속</b>됩니다.';
+      el.hudTNote.innerHTML = '트럭 위 레일을 따라 스턴트맨이 <b>뒤쪽으로 강하게 가속</b>됩니다.';
+    } else if (phys.phase === 'landed') {
+      el.hudGNote.innerHTML = phys.landingSafe
+        ? '스턴트맨은 <b>0m 지점에 안전 착지</b>, 트럭만 앞으로 멀어집니다.'
+        : '수평 속도가 남아 착지 지점에서 미끄러졌습니다.';
+      el.hudTNote.innerHTML = '착지한 스턴트맨이 도로와 함께 <b>뒤쪽으로 멀어집니다</b>.';
+    } else {
+      el.hudGNote.innerHTML = `트럭과 스턴트맨이 함께 <b>+${gTruckK.toFixed(0)} km/h</b>로 접근 중입니다.`;
+      el.hudTNote.innerHTML = `트럭 위에서 스턴트맨은 정지(0), 도로는 뒤로 <b>-${gTruckK.toFixed(0)} km/h</b>로 흐릅니다.`;
+    }
+  }
+
+  function applyViewLayout() {
+    const m = state.viewMode;
+    el.splitDivider.style.display = m === 'dual' ? 'block' : 'none';
+    el.hudLeft.style.display = (m === 'dual' || m === 'ground') ? 'block' : 'none';
+    el.hudRight.style.display = (m === 'dual' || m === 'truck') ? 'block' : 'none';
+    if (m === 'truck') {
+      el.hudRight.style.left = '12px';
+      el.hudRight.style.right = 'auto';
+    } else {
+      el.hudRight.style.left = 'auto';
+      el.hudRight.style.right = '12px';
+    }
+    document.querySelectorAll('[data-view]').forEach(b => {
+      b.classList.remove('active', 'active-blue', 'active-orange');
+      if (b.dataset.view === m) {
+        if (m === 'ground') b.classList.add('active-blue');
+        else if (m === 'truck') b.classList.add('active-orange');
+        else b.classList.add('active');
+      }
+    });
+  }
+
+  // 이벤트 바인딩
+  document.querySelectorAll('[data-view]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.viewMode = btn.dataset.view;
+      applyViewLayout();
+    });
+  });
+
+  document.querySelectorAll('[data-angle]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.camAngle = btn.dataset.angle;
+      state.orbitYaw = 0;
+      state.orbitPitch = 0;
+      document.querySelectorAll('[data-angle]').forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  el.btnResetCam.addEventListener('click', () => {
+    state.orbitYaw = 0;
+    state.orbitPitch = 0;
+    state.zoomScale = 1.0;
+  });
+
+  document.getElementById('chk-vectors').addEventListener('change', e => (state.showVectors = e.target.checked));
+  document.getElementById('chk-trails').addEventListener('change', e => (state.showTrails = e.target.checked));
+  document.getElementById('chk-markers').addEventListener('change', e => {
+    state.showMarkers = e.target.checked;
+    markersGroup.visible = state.showMarkers;
+  });
+
+  el.btnPlay.addEventListener('click', () => {
+    state.playing = !state.playing;
+    if (state.playing && state.t >= T_END - 0.02) state.t = T_START;
+    el.btnPlay.textContent = state.playing ? '⏸ 일시정지' : '▶ 재생';
+  });
+
+  el.btnReplay.addEventListener('click', () => {
+    state.t = T_START;
+    state.playing = true;
+    el.btnPlay.textContent = '⏸ 일시정지';
+  });
+
+  el.btnJumpLaunch.addEventListener('click', () => {
+    state.t = 0.0;
+    state.playing = false;
+    el.btnPlay.textContent = '▶ 재생';
+  });
+
+  document.querySelectorAll('[data-speed]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.speed = parseFloat(btn.dataset.speed);
+      document.querySelectorAll('[data-speed]').forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  el.scrubber.addEventListener('input', () => {
+    state.t = parseFloat(el.scrubber.value);
+    state.playing = false;
+    el.btnPlay.textContent = '▶ 재생';
+  });
+
+  el.sliderTruck.addEventListener('input', () => {
+    state.vTruckKmh = parseInt(el.sliderTruck.value, 10);
+    updateStaticParamUI();
+  });
+
+  el.sliderLaunch.addEventListener('input', () => {
+    state.vLaunchKmh = parseInt(el.sliderLaunch.value, 10);
+    updateStaticParamUI();
+  });
+
+  document.querySelectorAll('[data-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const [vt, vl] = btn.dataset.preset.split(',').map(Number);
+      state.vTruckKmh = vt;
+      state.vLaunchKmh = vl;
+      el.sliderTruck.value = vt;
+      el.sliderLaunch.value = vl;
+      state.t = T_START;
+      state.playing = true;
+      el.btnPlay.textContent = '⏸ 일시정지';
+      updateStaticParamUI();
+    });
+  });
+
+  // 마우스/터치 오빗 & 줌
+  canvas.addEventListener('pointerdown', e => {
+    state.isDragging = true;
+    state.lastMouseX = e.clientX;
+    state.lastMouseY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!state.isDragging) return;
+    const dx = e.clientX - state.lastMouseX;
+    const dy = e.clientY - state.lastMouseY;
+    state.lastMouseX = e.clientX;
+    state.lastMouseY = e.clientY;
+    state.orbitYaw -= dx * 0.006;
+    state.orbitPitch = Math.max(-0.25, Math.min(1.05, state.orbitPitch + dy * 0.005));
+  });
+  canvas.addEventListener('pointerup', () => (state.isDragging = false));
+  canvas.addEventListener('pointercancel', () => (state.isDragging = false));
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    state.zoomScale = Math.max(0.55, Math.min(1.85, state.zoomScale * (1 + e.deltaY * 0.001)));
+  }, { passive: false });
+
+  // =========================================================================
+  // 8. 메인 렌더 루프 (단일 WebGL 캔버스 Scissor 듀얼 뷰포트)
+  // =========================================================================
+  function resizeRenderer() {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (w > 0 && h > 0) {
+      renderer.setSize(w, h, false);
+    }
+  }
+  window.addEventListener('resize', resizeRenderer);
+  resizeRenderer();
+  applyViewLayout();
+  updateStaticParamUI();
+
+  let lastFrameMs = performance.now();
+
+  function animate(nowMs) {
+    requestAnimationFrame(animate);
+    const dtReal = Math.min(0.05, (nowMs - lastFrameMs) / 1000);
+    lastFrameMs = nowMs;
+
+    if (state.playing) {
+      state.t += dtReal * state.speed;
+      if (state.t > T_END) {
+        state.t = T_START; // 자동 반복 재생
+      }
+    }
+
+    const phys = evalPhysics(state.t);
+
+    // 트럭 위치 & 바퀴 회전 반영
+    truckGroup.position.set(phys.truckTailX, 0, 0);
+    const wheelAngle = -phys.truckTailX / WHEEL_RADIUS;
+    for (let i = 0; i < wheelMeshes.length; i++) {
+      wheelMeshes[i].rotation.z = wheelAngle;
+    }
+
+    // 캐터펄트 썰매 위치
+    sledGroup.position.x = phys.sledLocalX;
+
+    // 스턴트맨 위치 & 포즈
+    stuntmanGroup.position.set(phys.humanX, phys.humanY, 0);
+    poseStuntman(phys);
+
+    // 파티클 & 벡터 & 궤적
+    updatePuffs(phys);
+    updateTrailsAndVectors(phys);
+    updateCameras(phys);
+    updateHUD(phys);
+
+    // 렌더링 (단독 or 듀얼 분할)
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (w <= 0 || h <= 0) return;
+
+    renderer.setScissorTest(true);
+
+    if (state.viewMode === 'dual') {
+      const halfW = Math.floor(w / 2);
+
+      // 왼쪽: 🌍 지면 관점
+      camGround.aspect = halfW / h;
+      camGround.updateProjectionMatrix();
+      renderer.setViewport(0, 0, halfW, h);
+      renderer.setScissor(0, 0, halfW, h);
+      renderer.render(scene, camGround);
+
+      // 오른쪽: 🚚 트럭 관점
+      const rightW = w - halfW;
+      camTruck.aspect = rightW / h;
+      camTruck.updateProjectionMatrix();
+      renderer.setViewport(halfW, 0, rightW, h);
+      renderer.setScissor(halfW, 0, rightW, h);
+      renderer.render(scene, camTruck);
+    } else if (state.viewMode === 'ground') {
+      camGround.aspect = w / h;
+      camGround.updateProjectionMatrix();
+      renderer.setViewport(0, 0, w, h);
+      renderer.setScissor(0, 0, w, h);
+      renderer.render(scene, camGround);
+    } else {
+      camTruck.aspect = w / h;
+      camTruck.updateProjectionMatrix();
+      renderer.setViewport(0, 0, w, h);
+      renderer.setScissor(0, 0, w, h);
+      renderer.render(scene, camTruck);
+    }
+
+    renderer.setScissorTest(false);
+  }
+
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>

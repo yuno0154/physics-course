@@ -72,6 +72,7 @@ rocket_time_sim_page = st.Page("physics_sim/rocket_time_dilation_sim.py", title=
 space_exchange_page = st.Page("physics_sim/space_exchange_sim.py", title="💹 [융합] 우주 거래소의 시계 (중력 시간 지연 × 주식 체결)")
 einstein_gravity_page = st.Page("physics_sim/einstein_gravity_sim.py", title="🌌 [분석] 아인슈타인의 중력과 시간")
 gravitational_lensing_page = st.Page("physics_sim/gravitational_lensing_sim.py", title="🔭 [탐구] 중력 렌즈와 시공간 곡률")
+general_relativity_eval_page = st.Page("physics_sim/general_relativity_eval.py", title="📝 [과제] 등가 원리와 시공간의 휨 형성평가 문제 풀이", url_path="general_relativity_eval")
 
 # 6. 탈출속도와 블랙홀 섹션 (신규)
 escape_velocity_page = st.Page("physics_sim/escape_velocity_sim.py", title="🚀 [탐구1] 탈출속도 탐구")
@@ -103,6 +104,7 @@ electric_field_page     = st.Page("physics_sim/electric_field_sim.py",          
 
 # 8. 기타 탐구 섹션 (신규)
 nerve_conduction_page = st.Page("physics_sim/nerve_conduction_sim.py", title="⚡ [기타] 신경 흥분 전도와 전달")
+relative_velocity_truck_page = st.Page("physics_sim/relative_velocity_truck_sim.py", title="🚚 [기타] 상대속도 3D 스턴트: 80km/h 트럭 인간 발사", url_path="relative_velocity_truck_sim")
 
 # 9. 저항의 연결 섹션 (개념 및 탐구 추가)
 current_model_page = st.Page("physics_sim/current_model_sim.py", title="🔌 [개념] 도선 내 전하 흐름 모델")
@@ -188,7 +190,8 @@ pg = st.navigation({
         rocket_time_sim_page,
         space_exchange_page,
         einstein_gravity_page,
-        gravitational_lensing_page
+        gravitational_lensing_page,
+        general_relativity_eval_page
     ],
     "🌑 학습주제 6: 탈출속도와 블랙홀": [
         escape_velocity_page,
@@ -225,7 +228,8 @@ pg = st.navigation({
         standing_wave_eval_page
     ],
     "⚡ 기타 탐구 주제": [
-        nerve_conduction_page
+        nerve_conduction_page,
+        relative_velocity_truck_page
     ]
 })
 
