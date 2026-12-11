@@ -31,6 +31,7 @@ G = 9.8
 
 VA_URL = "https://videoanalysis.app?key=tvabJMZYyB"
 VA_KEY = "tvabJMZYyB"
+DEFAULT_TEACHER_CODE = "sagok-physics"
 SIM_URL = "https://physics-course.streamlit.app/projectile_analysis_excel"
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -42,56 +43,47 @@ ASSETS_DIR = os.path.join(_HERE, "assets")
 GUIDE_VIDEO_PATH = os.path.join(ASSETS_DIR, "농구공던지기_영상분석_과정.mp4")
 DEFAULT_VMBL_PATH = os.path.join(ASSETS_DIR, "농구공_운동_분석.vmbl")
 
-# 실험이 안 될 때 학생이 열어서 사용할 수 있는 교사용 제공 데이터 세트 (농구공 던지기 영상 분석 데이터 세트 1)
+# 실험이 안 될 때 교사 코드 확인 후 사용할 수 있는 교사용 제공 데이터 세트 (농구공 던지기 영상 분석 데이터 세트 · 39개 프레임 · 척도 247 px/m)
 PROVIDED_BASKETBALL_CSV = """프레임,시간 t (s),X (px),Y (px),X (m),Y (m),X 속도 vx (m/s),Y 속도 vy (m/s)
-6,0,581.655,659.85,-0.0220038910505836,0.00898832684824926,2.5104,4.9867
-7,0.0334,603.198,702.943,0.0618210116731519,0.176665369649806,2.4973,4.8995
-8,0.0667,624.741,746.035,0.145645914396887,0.344338521400778,2.4633,4.6868
-9,0.1001,646.283,783.741,0.229466926070039,0.491054474708171,2.3622,4.4113
-10,0.1335,665.133,821.446,0.302813229571985,0.637766536964981,2.275,4.1236
-11,0.1668,683.983,856.459,0.37615953307393,0.774003891050584,2.3273,3.6441
-12,0.2002,705.526,883.392,0.459984435797665,0.878801556420234,2.3448,3.2256
-13,0.2336,724.376,910.324,0.533330739299611,0.9835953307393,2.3448,2.9554
-14,0.2669,745.919,934.564,0.617155642023347,1.07791439688716,2.3186,2.659
-15,0.3003,764.769,956.11,0.690501945525292,1.16175097276265,2.2314,2.3538
-16,0.3337,783.619,974.963,0.763848249027238,1.23510894941634,2.2053,2.04
-17,0.367,802.468,991.122,0.837190661478599,1.29798443579767,2.1966,1.7262
-18,0.4004,821.318,1004.589,0.910536964980545,1.35038521400778,2.1966,1.4123
-19,0.4338,840.168,1015.362,0.983883268482491,1.39230350194553,2.1879,1.1072
-20,0.4671,859.018,1023.441,1.05722957198444,1.4237392996109,2.153,0.8195
-21,0.5005,877.868,1028.828,1.13057587548638,1.44470038910506,2.0484,0.5841
-22,0.5339,894.025,1034.214,1.19344357976654,1.46565758754864,1.9699,0.2703
-23,0.5672,910.182,1034.214,1.25631128404669,1.46565758754864,2.0484,-0.1221
-24,0.6006,929.032,1031.521,1.32965758754864,1.45517898832685,2.153,-0.4533
-25,0.634,947.882,1026.135,1.40300389105058,1.43422178988327,2.1791,-0.7497
-26,0.6673,966.732,1018.055,1.47635019455253,1.40278210116732,2.153,-0.9764
-27,0.7007,985.582,1009.975,1.54969649805448,1.37134241245136,2.0484,-1.2554
-28,0.7341,1001.739,996.509,1.61256420233463,1.31894552529183,1.9699,-1.5344
-29,0.7674,1017.896,983.042,1.67543190661479,1.26654474708171,2.0397,-1.7697
-30,0.8008,1036.746,966.883,1.74877821011673,1.20366926070039,2.1094,-2.0749
-31,0.8342,1055.596,948.03,1.82212451361868,1.13031128404669,2.031,-2.4323
-32,0.8675,1071.753,923.791,1.88499221789883,1.03599610894942,1.9264,-2.659
-33,0.9009,1087.91,902.244,1.94785992217899,0.952155642023347,1.8915,-2.8682
-34,0.9343,1104.067,875.312,2.01072762645914,0.84736186770428,1.8915,-3.1559
-35,0.9676,1120.224,848.379,2.0735953307393,0.742564202334631,1.9264,-3.4785
-36,1.001,1136.381,816.06,2.13646303501946,0.616809338521401,2.031,-3.8533
-37,1.0344,1155.231,781.047,0.480571984435798,2.2098093385214,2.1181,-4.0974
-38,1.0677,1174.081,746.035,2.28315564202335,0.344338521400778,2.0745,-4.3677
-39,1.1011,1190.238,705.636,2.3460233463035,0.187143968871595,2.0745,-4.5856
-40,1.1345,1209.088,667.93,2.41936964980545,0.0404280155642023,2.1268,-4.8646
-41,1.1678,1227.938,622.145,2.49271595330739,-0.13772373540856,2.0658,-5.1523
-42,1.2012,1244.095,579.052,2.55558365758755,-0.305400778210117,2.0484,-5.3964
-43,1.2346,1262.945,530.574,2.62892996108949,-0.494031128404669,2.0397,-5.7451
-44,1.2679,1279.102,479.401,2.69179766536965,-0.693147859922179,2.031,-5.9892
-45,1.3013,1297.952,428.229,2.7651439688716,-0.892260700389105,2.0135,-6.2856
-46,1.3347,1314.109,371.671,2.82801167315175,-1.11233073929961,1.9612,-6.5908
-47,1.368,1330.266,315.112,2.89087937743191,-1.3324046692607,2.0484,-6.9046
-48,1.4014,1349.116,253.167,2.96422568093385,-1.57343579766537,2.1495,-7.1975
-49,1.4348,1367.966,191.222,3.0375719844358,-1.81446692607004,2.1835,-7.4451
-50,1.4681,1386.816,123.89,3.11091828793774,-2.07645914396887,2.1966,-7.6718""".replace(
-    "37,1.0344,1155.231,781.047,0.480571984435798,2.2098093385214,2.1181,-4.0974",
-    "37,1.0344,1155.231,781.047,2.2098093385214,0.480571984435798,2.1181,-4.0974",
-)
+6,0.1668,581.346,659.360,0.008635,0.012198,2.6717,5.1097
+7,0.2002,602.753,702.165,0.095193,0.185281,2.6995,4.9739
+8,0.2336,627.453,743.323,0.195068,0.351707,2.5975,4.7517
+9,0.2669,647.213,781.189,0.274967,0.504819,2.3503,4.4613
+10,0.3003,663.679,815.762,0.341550,0.644617,2.3613,4.2562
+11,0.3337,685.086,851.982,0.428108,0.791072,2.4944,3.9847
+12,0.3670,706.492,883.262,0.514666,0.917555,2.4722,3.5302
+13,0.4004,726.252,909.604,0.594566,1.024068,2.3946,3.1257
+14,0.4338,746.012,934.299,0.674466,1.123924,2.3059,2.7765
+15,0.4671,764.125,955.701,0.747707,1.210465,2.2443,2.4061
+16,0.5005,782.238,973.811,0.820948,1.283693,2.2630,2.0605
+17,0.5339,801.998,990.274,0.900848,1.350263,2.2303,1.6646
+18,0.5672,819.931,1000.410,0.973361,1.391245,2.1150,1.3645
+19,0.6006,835.909,1012.217,1.037968,1.438989,2.0993,1.1201
+20,0.6340,853.971,1019.857,1.111001,1.469882,2.1510,0.7823
+21,0.6673,872.033,1025.413,1.184034,1.492349,2.1561,0.4255
+22,0.7007,889.400,1026.108,1.254259,1.495158,2.1771,0.1426
+23,0.7341,907.461,1026.803,1.327292,1.497966,2.2379,-0.0374
+24,0.7674,926.913,1026.803,1.405943,1.497966,2.2356,-0.3460
+25,0.8008,944.974,1021.246,1.478977,1.475498,2.1607,-0.6734
+26,0.8342,962.341,1014.995,1.549201,1.450223,2.1023,-0.9399
+27,0.8675,979.708,1005.966,1.619425,1.413713,2.0485,-1.2321
+28,0.9009,995.686,994.853,1.684032,1.368778,2.0508,-1.5384
+29,0.9343,1013.053,980.962,1.754256,1.312609,2.1070,-1.8938
+30,0.9676,1031.115,962.904,1.827289,1.239590,2.0953,-2.1767
+31,1.0010,1047.787,945.540,1.894705,1.169379,2.0625,-2.4994
+32,1.0344,1065.154,921.231,1.964929,1.071083,2.0298,-2.7752
+33,1.0677,1081.132,899.005,2.029535,0.981213,2.0181,-2.9786
+34,1.1011,1097.804,873.307,2.096951,0.877301,2.0789,-3.3036
+35,1.1345,1115.866,844.136,2.169984,0.759347,2.0976,-3.5935
+36,1.1678,1132.539,813.576,2.237399,0.635776,2.1023,-3.8484
+37,1.2012,1150.600,780.932,2.310433,0.503779,2.0953,-4.1336
+38,1.2346,1167.273,745.510,2.377848,0.360549,2.0719,-4.4399
+39,1.2679,1184.640,708.004,2.448073,0.208893,2.0622,-4.7928
+40,1.3013,1201.312,666.331,2.515488,0.040387,2.0557,-5.1297
+41,1.3347,1218.679,623.269,2.585712,-0.133736,2.0557,-5.4461
+42,1.3680,1234.554,575.396,2.649902,-0.327311,2.1295,-5.6277
+43,1.4014,1253.079,530.019,2.724808,-0.510795,2.2804,-5.7596
+44,1.4348,1273.456,480.011,2.807204,-0.713003,2.3892,-5.9211"""
 
 Q = {
     "q3a": "가. 수평 방향 운동에서 속력은 시간에 따라 어떻게 변하는가? (측정값이나 그래프를 근거로 서술하시오.)",
@@ -206,7 +198,7 @@ if "_pending_load" in st.session_state:
 defaults = {
     "stu_grade": "3", "stu_cls": "", "stu_num": "", "stu_name": "", "stu_partner": "",
     "input_mode": "붙여넣기", "raw_data": "", "raw_file_text": "", "raw_file_name": "",
-    "use_provided_data": False, "vmbl_b64": "", "vmbl_name": "",
+    "use_provided_data": False, "provided_unlocked": False, "vmbl_b64": "", "vmbl_name": "",
     "q3a": "", "q3b": "", "q3c_desc": "", "q3d_reason": "",
     "ay_i1": 0, "ay_i2": 5, "ay_formula": "", "ay_subst": "", "ay_result": "", "ay_err": "",
     "calc_img_b64": "", "calc_img_name": "",
@@ -226,6 +218,22 @@ for k, v in defaults.items():
 def ss(k, default=""):
     v = st.session_state.get(k, default)
     return default if v is None else v
+
+
+def teacher_code():
+    try:
+        return str(st.secrets["teacher_code"])
+    except Exception:
+        return DEFAULT_TEACHER_CODE
+
+
+def cb_unlock_provided():
+    if st.session_state.get("provided_unlock_code", "") == teacher_code():
+        st.session_state["provided_unlocked"] = True
+        st.session_state["provided_unlock_code"] = ""
+        st.session_state["_provided_unlock_msg"] = "ok"
+    else:
+        st.session_state["_provided_unlock_msg"] = "bad"
 
 
 def now_kst():
@@ -463,10 +471,12 @@ def validate_data(d):
             f"수평 속도의 변동 폭이 큽니다. 공이 손을 떠난 순간부터 클립을 시작했는지, 공의 중심을 일정하게 찍었는지 점검하세요."
         )
 
-    # 그래프 맞춤 (방법 A) 계산: x-t 직선 기울기, y-t 이차식 (y = a*t^2 + b*t + c)
+    # 그래프 맞춤 (방법 A) 계산: τ = t - t[0] 기준 x-τ 직선 기울기, y-τ 이차식 (y = a*τ^2 + b*τ + c)
+    # t[0] != 0인 데이터(클립 중간 프레임 시작 등)에서도 b가 정확히 처음 연직 속도 vy(t0)가 되도록 보정
     try:
-        fit_vx0 = float(np.polyfit(t, x, 1)[0])
-        poly_y = np.polyfit(t, y, 2)
+        tau = t - t[0]
+        fit_vx0 = float(np.polyfit(tau, x, 1)[0])
+        poly_y = np.polyfit(tau, y, 2)
         fit_a = float(poly_y[0])
         fit_vy0 = float(poly_y[1])
         fit_v0 = float(np.hypot(fit_vx0, fit_vy0))
@@ -762,7 +772,7 @@ with st.container(border=True):
 <li><b>프로그램 접속</b> — 아래 버튼으로 Vernier Video Analysis를 엽니다.
     제품키 입력 창이 나타나면 <span class='pill'>제품키: {VA_KEY}</span> 를 입력합니다.</li>
 <li><b>영상 열기 및 설정</b> — 오른쪽 <b>영상 분석 과정 안내 영상</b>을 참고하고 <b>선생님의 지시에 따라</b> 클립 설정 → 교정막대자(축척) 설정 → 좌표축(원점) 설정 → 질점 찍기를 차례대로 수행합니다.</li>
-<li><b>데이터 붙여넣기 및 vmbl 파일 첨부</b> — 분석한 데이터 표를 아래 <b>1. 데이터 정리</b>에 붙여넣고(실험이 안 될 때는 <b>교사용 제공 데이터 세트</b> 사용 가능), 분석한 <code>.vmbl</code> 파일을 첨부합니다.</li>
+<li><b>데이터 붙여넣기 및 vmbl 파일 첨부</b> — 분석한 데이터 표를 아래 <b>1. 데이터 정리</b>에 붙여넣고(실험이 안 될 때는 선생님 확인 후 <b>교사용 제공 데이터 세트</b> 사용 가능), 분석한 <code>.vmbl</code> 파일을 첨부합니다.</li>
 <li><b>그래프 분석 및 보고서 저장</b> — <b>2~5번</b> 항목을 작성하고 맨 아래에서 <b>PDF</b> 또는 <b>Word</b> 보고서를 내려받습니다.</li>
 </ol>
 </div>""", unsafe_allow_html=True)
@@ -779,16 +789,6 @@ with st.container(border=True):
   </a>
 </div>
 """, unsafe_allow_html=True)
-        if os.path.exists(DEFAULT_VMBL_PATH):
-            with open(DEFAULT_VMBL_PATH, "rb") as _vf_top:
-                st.download_button(
-                    "📎 첨부파일: 농구공_운동_분석.vmbl 내려받기 (분석 프로그램에서 열기용)",
-                    _vf_top.read(),
-                    file_name="농구공_운동_분석.vmbl",
-                    mime="application/octet-stream",
-                    key="dl_vmbl_top",
-                    **FULL,
-                )
     with p_col2:
         st.markdown("**🎬 농구공 던지기 영상 분석 과정 안내 영상**")
         if os.path.exists(GUIDE_VIDEO_PATH):
@@ -801,48 +801,61 @@ with st.container(border=True):
 # ════════════════════════════════════════════════════════════════════
 sec(1, "데이터 정리", "데이터 붙여넣기 / CSV 업로드 / 교사용 제공 데이터 세트 / .vmbl 첨부")
 
-# (A) 실험이 안 될 때 학생이 열어서 사용할 수 있는 교사용 제공 데이터 세트
-with st.expander("📦 실험이 잘 안 되나요? (교사용 제공 데이터 세트 및 .vmbl 파일 열기 — 학생 사용 가능)", expanded=bool(st.session_state.get("use_provided_data"))):
-    st.markdown(
-        "프로그램 오류나 시간 부족 등으로 직접 영상 분석 데이터를 얻기 어려운 경우, "
-        "아래 버튼을 눌러 **교사용 제공 데이터 세트(농구공 던지기 영상 분석 데이터 세트 1, 45개 프레임)**를 바로 불러오거나 첨부된 `.vmbl` 파일을 내려받아 실습을 진행할 수 있습니다."
-    )
-    pb1, pb2, pb3 = st.columns([1.4, 1.3, 1.3])
-    if pb1.button("📥 교사용 제공 데이터 세트 적용하기", type="primary", **FULL):
-        st.session_state["use_provided_data"] = True
-        st.session_state["raw_data"] = PROVIDED_BASKETBALL_CSV
-        for k in ("map_t", "map_x", "map_y", "map_vx", "map_vy"):
-            st.session_state.pop(k, None)
-        st.rerun()
-    if os.path.exists(DEFAULT_VMBL_PATH):
-        with open(DEFAULT_VMBL_PATH, "rb") as _vf_exp:
-            pb2.download_button(
-                "📎 농구공_운동_분석.vmbl 받기",
-                _vf_exp.read(),
-                file_name="농구공_운동_분석.vmbl",
-                mime="application/octet-stream",
-                key="dl_vmbl_exp",
-                **FULL,
-            )
-    pb3.download_button(
-        "📄 제공 데이터 CSV 내려받기",
-        PROVIDED_BASKETBALL_CSV.encode("utf-8-sig"),
-        file_name="농구공던지기_교사용제공_데이터세트1.csv",
-        mime="text/csv",
-        **FULL,
-    )
-    if st.session_state.get("use_provided_data"):
-        if st.button("🔄 직접 측정한 데이터 입력으로 전환", **FULL):
-            st.session_state["use_provided_data"] = False
-            st.session_state["raw_data"] = ""
+# (A) 실험이 안 될 때 교사 코드 확인 후 사용할 수 있는 교사용 제공 데이터 세트
+_is_provided_open = bool(st.session_state.get("provided_unlocked") or st.session_state.get("use_provided_data"))
+with st.expander("📦 실험이 잘 안 되나요? (교사용 제공 데이터 세트 열기 — 선생님 확인 후 사용)", expanded=_is_provided_open):
+    if not _is_provided_open:
+        tip("이 칸은 선생님이 학생의 분석 화면을 확인한 뒤 교사 코드를 직접 입력해 열어 줍니다.")
+        u1, u2 = st.columns([2.2, 1.0])
+        u1.text_input("교사 코드", type="password", key="provided_unlock_code", placeholder="교사 비밀번호 입력")
+        u2.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
+        u2.button("🔓 제공 데이터 열기", on_click=cb_unlock_provided, type="primary", **FULL)
+        _umsg = st.session_state.pop("_provided_unlock_msg", None)
+        if _umsg == "bad":
+            st.error("교사 코드가 맞지 않습니다.")
+    else:
+        if st.session_state.pop("_provided_unlock_msg", None) == "ok":
+            st.success("교사 코드가 확인되었습니다. 교사용 제공 데이터 세트를 사용할 수 있습니다.")
+        st.markdown(
+            "프로그램 오류나 시간 부족 등으로 직접 영상 분석 데이터를 얻기 어려운 경우, "
+            "아래 버튼을 눌러 **교사용 제공 데이터 세트(농구공 던지기 영상 분석 데이터 세트, 39개 프레임)**를 바로 불러오거나 첨부된 `.vmbl` 파일을 내려받아 실습을 진행할 수 있습니다."
+        )
+        pb1, pb2, pb3 = st.columns([1.4, 1.3, 1.3])
+        if pb1.button("📥 교사용 제공 데이터 세트 적용하기", type="primary", **FULL):
+            st.session_state["use_provided_data"] = True
+            st.session_state["raw_data"] = PROVIDED_BASKETBALL_CSV
             for k in ("map_t", "map_x", "map_y", "map_vx", "map_vy"):
                 st.session_state.pop(k, None)
             st.rerun()
+        if os.path.exists(DEFAULT_VMBL_PATH):
+            with open(DEFAULT_VMBL_PATH, "rb") as _vf_exp:
+                pb2.download_button(
+                    "📎 농구공_운동_분석.vmbl 받기",
+                    _vf_exp.read(),
+                    file_name="농구공_운동_분석.vmbl",
+                    mime="application/octet-stream",
+                    key="dl_vmbl_exp",
+                    **FULL,
+                )
+        pb3.download_button(
+            "📄 제공 데이터 CSV 내려받기",
+            PROVIDED_BASKETBALL_CSV.encode("utf-8-sig"),
+            file_name="농구공던지기_교사용제공_데이터세트1.csv",
+            mime="text/csv",
+            **FULL,
+        )
+        if st.session_state.get("use_provided_data"):
+            if st.button("🔄 직접 측정한 데이터 입력으로 전환", **FULL):
+                st.session_state["use_provided_data"] = False
+                st.session_state["raw_data"] = ""
+                for k in ("map_t", "map_x", "map_y", "map_vx", "map_vy"):
+                    st.session_state.pop(k, None)
+                st.rerun()
 
 d = None
 if st.session_state.get("use_provided_data"):
     st.markdown(
-        "<div class='src-bk'>📦 <b>교사용 제공 데이터 세트(농구공 던지기 영상 분석 데이터 세트 1 · 척도 257 px/m) 사용 중</b> — "
+        "<div class='src-bk'>📦 <b>교사용 제공 데이터 세트(농구공 던지기 영상 분석 데이터 세트 · 척도 247 px/m) 사용 중</b> — "
         "아래에서 자동 생성된 표와 그래프를 확인하고 3~5번 분석을 작성하세요.</div>",
         unsafe_allow_html=True,
     )
@@ -885,11 +898,11 @@ with st.container(border=True):
                 mime="application/octet-stream",
                 **FULL,
             )
-        elif os.path.exists(DEFAULT_VMBL_PATH):
+        elif _is_provided_open and os.path.exists(DEFAULT_VMBL_PATH):
             with open(DEFAULT_VMBL_PATH, "rb") as _vf:
                 _vmbl_bytes = _vf.read()
             st.download_button(
-                "📎 예시 농구공_운동_분석.vmbl 받기",
+                "📎 교사용 농구공_운동_분석.vmbl 받기",
                 _vmbl_bytes,
                 file_name="농구공_운동_분석.vmbl",
                 mime="application/octet-stream",
@@ -1068,11 +1081,29 @@ qtext(Q["q4a"])
 
 with st.container(border=True):
     st.markdown("**① 처음 속력 $v_0$와 발사각 $\\theta$ 구하기**")
-    st.markdown("""
+    if d is not None and len(d) >= 5 and val_metrics:
+        a_vx0 = float(val_metrics["fit_vx0"])
+        a_vy0 = float(val_metrics["fit_vy0"])
+        a_v0 = float(val_metrics["fit_v0"])
+        a_th = float(val_metrics["fit_theta"])
+        b_vx0 = float(d.vx.iloc[0])
+        b_vy0 = float(d.vy.iloc[0])
+        b_v0 = float(np.hypot(b_vx0, b_vy0))
+        b_th = float(np.degrees(np.arctan2(b_vy0, b_vx0)))
+        t0_val = float(d.t.iloc[0])
+        vy_note = "y–t 이차식의 처음 기울기" if abs(t0_val) < 1e-6 else f"y–t 이차식의 t₀={t0_val:.3f} s 기울기"
+        src_note = "현재 입력한 데이터 기준"
+    else:
+        a_vx0, a_vy0, a_v0, a_th = 2.16, 5.15, 5.59, 67.2
+        b_vx0, b_vy0, b_v0, b_th = 2.67, 5.11, 5.77, 62.4
+        vy_note = "y–t 이차식의 처음 기울기"
+        src_note = "예시(데이터 입력 시 자동 갱신)"
+
+    st.markdown(f"""
 <table class='guide-tbl'>
   <thead>
     <tr>
-      <th style="width:26%;">구분</th>
+      <th style="width:26%;">구분 <span style="font-weight:400;font-size:11.5px;">({src_note})</span></th>
       <th style="width:39%;">방법 A: 그래프 맞춤 (추천 ⭐)</th>
       <th style="width:35%;">방법 B: 표 첫 행 (활동지 안내)</th>
     </tr>
@@ -1080,72 +1111,56 @@ with st.container(border=True):
   <tbody>
     <tr>
       <td><b>처음 수평 속도 v<sub>x0</sub></b></td>
-      <td class="rec">2.10 m/s <span style="font-weight:400;font-size:12px;">(x–t 직선의 기울기)</span></td>
-      <td>2.51 m/s</td>
+      <td class="rec">{a_vx0:.2f} m/s <span style="font-weight:400;font-size:12px;">(x–t 직선의 기울기)</span></td>
+      <td>{b_vx0:.2f} m/s</td>
     </tr>
     <tr>
       <td><b>처음 연직 속도 v<sub>y0</sub></b></td>
-      <td class="rec">4.94 m/s <span style="font-weight:400;font-size:12px;">(y–t 이차식의 b)</span></td>
-      <td>4.99 m/s</td>
+      <td class="rec">{a_vy0:.2f} m/s <span style="font-weight:400;font-size:12px;">({vy_note})</span></td>
+      <td>{b_vy0:.2f} m/s</td>
     </tr>
     <tr>
       <td><b>처음 속력 v<sub>0</sub></b></td>
-      <td class="rec">5.37 m/s</td>
-      <td>5.58 m/s</td>
+      <td class="rec">{a_v0:.2f} m/s</td>
+      <td>{b_v0:.2f} m/s</td>
     </tr>
     <tr>
       <td><b>발사각 θ</b></td>
-      <td class="rec">67.0°</td>
-      <td>63.3°</td>
+      <td class="rec">{a_th:.1f}°</td>
+      <td>{b_th:.1f}°</td>
     </tr>
   </tbody>
 </table>
 """, unsafe_allow_html=True)
     tip("<b>안내</b>: 첫 행 속도는 맨 앞 몇 개 점의 차분으로 계산되어 점 찍기 오차에 민감합니다. "
-        "전체 점을 쓰는 <b>그래프 맞춤값(방법 A: 처음 수평 속도 vx₀ = 2.10 m/s, 처음 연직 속도 vy₀ = 4.94 m/s, "
-        "처음 속력 v₀ = 5.37 m/s, 발사각 θ = 67.0°)</b>을 넣는 것을 추천합니다.")
+        f"전체 점을 쓰는 <b>그래프 맞춤값(방법 A: 처음 수평 속도 vx₀ = {a_vx0:.2f} m/s, 처음 연직 속도 vy₀ = {a_vy0:.2f} m/s, "
+        f"처음 속력 v₀ = {a_v0:.2f} m/s, 발사각 θ = {a_th:.1f}°)</b>을 넣는 것을 추천합니다.")
 
     btn_a, btn_b = st.columns(2)
-    if btn_a.button("📥 방법 A: 그래프 맞춤 추천값 넣기 (v₀ = 5.37 m/s, θ = 67.0°)", type="primary", **FULL):
-        if d is not None and len(d) >= 5:
-            st.session_state["v0x"] = f"{val_metrics['fit_vx0']:.2f}"
-            st.session_state["v0y"] = f"{val_metrics['fit_vy0']:.2f}"
-            st.session_state["v0"] = f"{val_metrics['fit_v0']:.2f}"
-            st.session_state["theta"] = f"{val_metrics['fit_theta']:.1f}"
-        else:
-            st.session_state["v0x"] = "2.10"
-            st.session_state["v0y"] = "4.94"
-            st.session_state["v0"] = "5.37"
-            st.session_state["theta"] = "67.0"
+    if btn_a.button(f"📥 방법 A: 그래프 맞춤 추천값 넣기 (v₀ = {a_v0:.2f} m/s, θ = {a_th:.1f}°)", type="primary", **FULL):
+        st.session_state["v0x"] = f"{a_vx0:.2f}"
+        st.session_state["v0y"] = f"{a_vy0:.2f}"
+        st.session_state["v0"] = f"{a_v0:.2f}"
+        st.session_state["theta"] = f"{a_th:.1f}"
         st.rerun()
-    if btn_b.button("📥 방법 B: 표 첫 행 기준값 넣기 (v₀ = 5.58 m/s, θ = 63.3°)", **FULL):
-        if d is not None:
-            v0x_0 = float(d.vx.iloc[0])
-            v0y_0 = float(d.vy.iloc[0])
-            v0_0 = float(np.hypot(v0x_0, v0y_0))
-            th_0_deg = float(np.degrees(np.arctan2(v0y_0, v0x_0)))
-            st.session_state["v0x"] = f"{v0x_0:.2f}"
-            st.session_state["v0y"] = f"{v0y_0:.2f}"
-            st.session_state["v0"] = f"{v0_0:.2f}"
-            st.session_state["theta"] = f"{th_0_deg:.1f}"
-        else:
-            st.session_state["v0x"] = "2.51"
-            st.session_state["v0y"] = "4.99"
-            st.session_state["v0"] = "5.58"
-            st.session_state["theta"] = "63.3"
+    if btn_b.button(f"📥 방법 B: 표 첫 행 기준값 넣기 (v₀ = {b_v0:.2f} m/s, θ = {b_th:.1f}°)", **FULL):
+        st.session_state["v0x"] = f"{b_vx0:.2f}"
+        st.session_state["v0y"] = f"{b_vy0:.2f}"
+        st.session_state["v0"] = f"{b_v0:.2f}"
+        st.session_state["theta"] = f"{b_th:.1f}"
         st.rerun()
 
     v1, v2, v3, v4 = st.columns(4)
-    v1.text_input("처음 수평 속도 vx₀ (m/s)", key="v0x", placeholder="2.10")
-    v2.text_input("처음 연직 속도 vy₀ (m/s)", key="v0y", placeholder="4.94")
-    v3.text_input("처음 속력 v₀ (m/s)", key="v0", placeholder="5.37")
-    v4.text_input("발사각 θ (°)", key="theta", placeholder="67.0")
+    v1.text_input("처음 수평 속도 vx₀ (m/s)", key="v0x", placeholder=f"{a_vx0:.2f}")
+    v2.text_input("처음 연직 속도 vy₀ (m/s)", key="v0y", placeholder=f"{a_vy0:.2f}")
+    v3.text_input("처음 속력 v₀ (m/s)", key="v0", placeholder=f"{a_v0:.2f}")
+    v4.text_input("발사각 θ (°)", key="theta", placeholder=f"{a_th:.1f}")
 
 st.markdown("**② 시뮬레이션으로 이론값 구하기**")
 st.markdown(f"""<a href="{SIM_URL}" target="_blank" style="text-decoration:none;">
 <div style="background:#1F3B5C;color:#fff;border-radius:8px;padding:11px;text-align:center;font-weight:700;margin-bottom:6px;">
 🚀 [포물선 운동 시뮬레이션] 새 창에서 열기 ↗</div></a>""", unsafe_allow_html=True)
-tip("위에서 구한 처음 속력 $v_0$(추천: <b>5.37 m/s</b>)와 발사각 $\\theta$(추천: <b>67.0°</b>)를 시뮬레이션에 입력하여 "
+tip(f"위에서 구한 처음 속력 $v_0$(추천: <b>{a_v0:.2f} m/s</b>)와 발사각 $\\theta$(추천: <b>{a_th:.1f}°</b>)를 시뮬레이션에 입력하여 "
     "이론값(수평 이동거리, 최고점 높이, 비행 시간)을 확인하고 아래 표에 적어 실험값과 비교해 보세요.")
 
 with st.container(border=True):
@@ -1662,7 +1677,7 @@ def build_pdf(R):
     return bio.getvalue()
 
 
-PADLET_SUBMIT_URL = "https://padlet.com/sgh/padlet-s024ptrmj1ftxrfacgbv"
+PADLET_SUBMIT_URL = "https://padlet.com/sgh/padlet-s026at2g53x8f4i3wxwb"
 
 with st.container(border=True):
     st.markdown("<div class='card-t'>📤 보고서 파일 만들기와 패들렛 제출</div>", unsafe_allow_html=True)
@@ -1696,13 +1711,13 @@ with st.container(border=True):
                            **FULL)
 
     st.markdown("""
-**제출 안내 (역학과 인공위성 | 모둠 협업 패들렛)**
+**제출 안내 (포물선 운동 실습 패들렛)**
 1. 위 버튼으로 **보고서 파일(PDF)**을 내려받습니다.
-2. 아래 **[역학과 인공위성 | 모둠 협업]** 패들렛 버튼을 눌러 **보고서 PDF**와 **영상 분석 파일(`.vmbl`)**을 함께 제출합니다.
+2. 아래 **[포물선 운동 실습]** 패들렛 버튼을 눌러 **보고서 PDF**와 **영상 분석 파일(`.vmbl`)**을 함께 제출합니다.
 """)
     st.markdown(f"""<a href="{PADLET_SUBMIT_URL}" target="_blank" style="text-decoration:none;">
 <div style="background:#1F3B5C;color:#fff;border-radius:10px;padding:14px;text-align:center;font-weight:700;font-size:16px;box-shadow:0 2px 6px rgba(0,0,0,0.15);margin:10px 0 8px;">
-🚀 [역학과 인공위성 | 모둠 협업 (패들렛 제출방)] 새 창에서 열기 ↗
+🚀 [포물선 운동 실습 (패들렛 제출방)] 새 창에서 열기 ↗
 <div style="font-size:12px;font-weight:normal;color:#B8C9E0;margin-top:4px;">보고서 PDF 및 .vmbl 영상 분석 파일 제출 · {PADLET_SUBMIT_URL}</div>
 </div></a>""", unsafe_allow_html=True)
 
