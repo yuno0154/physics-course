@@ -32,8 +32,8 @@ from plotly.subplots import make_subplots
 TITLE = "지표면 역학 분석 — 포물선 운동 영상 분석 및 데이터 해석"
 COURSE = "2026학년도 2학기 · 2학년 역학과 에너지"
 AREA = "역학과 에너지로 증명하는 최적의 위성 임무 궤도 설계 탐구 ①"
-VA_URL = "https://videoanalysis.app?key=tvampus85n"
-VA_KEY = "tvampus85n"
+VA_URL = "https://videoanalysis.app?key=tva8M6Y595"
+VA_KEY = "tva8M6Y595"
 VA_EXPIRE = "2026년 11월 2일(월)"
 CLIP = "207 ~ 233"
 N_POINTS = 29
