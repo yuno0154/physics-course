@@ -14,6 +14,7 @@ PDF·그래프 한글 표시용 글꼴(저장소에 함께 올리기):
 import base64
 import io
 import json
+import math
 import os
 import re
 from datetime import datetime
@@ -463,8 +464,25 @@ def ay_range(v):
     return [lo, hi]
 
 
-def energy_range(d):
-    """에너지(Ek, Ep, E) 그래프의 급간을 크게 하여 작은 변동이 과장되지 않고 역학적 에너지 보존 경향이 잘 보이도록 축 범위 확장."""
+def _nice_step(span, target_ticks=6):
+    """데이터 범위에 맞춰 읽기 쉬운 눈금 간격(1·2·5 × 10^n)을 자동 선택."""
+    raw = max(float(span), 1e-6) / max(target_ticks, 1)
+    exp = math.floor(math.log10(raw))
+    frac = raw / (10.0 ** exp)
+    if frac <= 1.5:
+        nice = 1.0
+    elif frac <= 3.0:
+        nice = 2.0
+    elif frac <= 7.0:
+        nice = 5.0
+    else:
+        nice = 10.0
+    return nice * (10.0 ** exp)
+
+
+def energy_scale(d):
+    """세 에너지(Ek, Ep, E)가 같은 y축 척도를 공유하되, 데이터 크기에 맞춰
+    값의 변화와 상호 전환(Ek ↔ Ep)이 잘 보이도록 축 범위와 눈금 간격을 자동 조정."""
     vals = []
     for col in ("Ek", "Ep", "E"):
         if hasattr(d, col):
@@ -481,13 +499,23 @@ def energy_range(d):
             except Exception:
                 pass
     if not vals:
-        return [0.0, 20.0]
+        return [0.0, 2.0], 0.5, ".1f"
     all_v = np.concatenate(vals)
     min_v = float(np.min(all_v))
     max_v = float(np.max(all_v))
-    lo = min(0.0, float(np.floor(min_v / 5.0) * 5.0))
-    hi = max(20.0, float(np.ceil((max_v + 1.0) / 5.0) * 5.0))
-    return [lo, hi]
+    raw_lo = min(0.0, min_v)
+    raw_hi = max(0.0, max_v)
+    span = max(raw_hi - raw_lo, 1e-6)
+    pad = 0.12 * span
+    lo = raw_lo - (pad if min_v < 0 else 0.06 * span)
+    hi = raw_hi + pad
+    dtick = _nice_step(hi - lo, target_ticks=6)
+    tickfmt = ".3f" if dtick < 0.01 else (".2f" if dtick < 0.1 else ".1f")
+    return [lo, hi], dtick, tickfmt
+
+
+def energy_range(d):
+    return energy_scale(d)[0]
 
 
 def plotly_graphs(d):
@@ -514,14 +542,14 @@ def plotly_graphs(d):
 
 
 def plotly_energy(d):
-    rng = energy_range(d)
+    rng, dtick, tickfmt = energy_scale(d)
     f = make_subplots(rows=1, cols=3, horizontal_spacing=0.09,
                       subplot_titles=("운동 에너지 Ek", "위치 에너지 Ep", "역학적 에너지 E = Ek + Ep"))
     for j, (col, color) in enumerate([("Ek", "#2E6DA4"), ("Ep", "#C0504D"), ("E", "#2D2D2D")], start=1):
         f.add_trace(go.Scatter(x=d.t, y=d[col], mode="lines+markers", line=dict(color=color)), 1, j)
-        f.update_yaxes(range=rng, dtick=5, title_text="J" if j == 1 else None, row=1, col=j)
+        f.update_yaxes(range=rng, dtick=dtick, title_text="J" if j == 1 else None, row=1, col=j)
     f.update_xaxes(title_text="t (s)")
-    f.update_yaxes(tickformat=".1f", zeroline=True, zerolinecolor="#9AA8B8")
+    f.update_yaxes(tickformat=tickfmt, zeroline=True, zerolinecolor="#9AA8B8")
     f.update_layout(height=320, showlegend=False, margin=dict(l=40, r=20, t=40, b=40), plot_bgcolor="#FAFBFC")
     return f
 
@@ -561,7 +589,7 @@ def mpl_png(d, kind):
                     a.yaxis.set_major_locator(ticker.MultipleLocator(20))
         ax[0][2].axis("off")
     else:
-        rng = energy_range(d)
+        rng, dtick, _ = energy_scale(d)
         fig, ax = plt.subplots(1, 3, figsize=(10, 3.2))
         import matplotlib.ticker as ticker
         for a, (col, color, ttl) in zip(ax, [("Ek", "#2E6DA4", "Ek"), ("Ep", "#C0504D", "Ep"),
@@ -569,7 +597,7 @@ def mpl_png(d, kind):
             a.plot(d.t, d[col], "o-", ms=3, lw=1.2, color=color)
             style(a, "J", ttl)
             a.set_ylim(*rng)
-            a.yaxis.set_major_locator(ticker.MultipleLocator(5))
+            a.yaxis.set_major_locator(ticker.MultipleLocator(dtick))
     fig.tight_layout()
     bio = io.BytesIO()
     fig.savefig(bio, format="png", dpi=160)
@@ -919,8 +947,10 @@ if d is not None:
                         "E (J)": fnum(d.E[i]) if i is not None and i < len(d) else ""} for nm, i in rows])
     st.dataframe(et, hide_index=True, **FULL)
     st.plotly_chart(plotly_energy(d), **FULL, config={"displaylogo": False})
-    st.markdown("<span class='auto-label'>▣ 그래프 눈금: 역학적 에너지 보존 경향과 상호 변환을 한눈에 비교할 수 있도록 "
-                "세 에너지(Ek, Ep, E)의 y축 급간을 0부터 동일한 큰 눈금(5 J 단위)으로 맞추었습니다.</span>", unsafe_allow_html=True)
+    _, e_dtick, _ = energy_scale(d)
+    st.markdown(f"<span class='auto-label'>▣ 그래프 눈금: 역학적 에너지 보존 경향과 상호 변환을 한눈에 비교할 수 있도록 "
+                f"세 에너지(Ek, Ep, E)의 y축 범위를 데이터에 맞춰 동일한 눈금({e_dtick:g} J 단위)으로 자동 조정했습니다.</span>",
+                unsafe_allow_html=True)
     tip("지점을 고르면 표가 자동으로 채워집니다. 그래프 위에 마우스를 올리면 각 점의 값이 보입니다. "
         "※ 영상 분석 데이터는 <b>공기 저항이 있는 실제 환경</b>의 측정값이므로, "
         "표의 구체적인 수치를 제시(데이터 기반)하고 물리 이론을 바탕으로 보존 여부를 해석하세요.")
