@@ -123,6 +123,11 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # 1. 헤더 섹션
+with st.container(border=True):
+    st.subheader("자기주도 탐구  ·  역학과 에너지")
+    st.write("수행평가에서 생긴 나만의 질문 하나를 탐구하세요.  2-2 · 2-8  |  12월 23일(수)까지 제출  |  이후 짧은 구술 테스트")
+    st.page_link("physics_sim/inquiry.py", label="보고서 양식 받기 · 예시 보기 · 작성과 제출", icon="🔎")
+
 st.title("🏠 물리학습 지원 포털")
 
 st.markdown("""

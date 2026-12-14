@@ -134,6 +134,7 @@ standing_wave_eval_page = st.Page("physics_sim/standing_wave_eval.py", title="�
 
 # 네비게이션 구성
 pg = st.navigation({
+    "🔎 자기주도 탐구": [st.Page("physics_sim/inquiry.py", title="안내 · 보고서 작성 · 제출", url_path="inquiry")],
     "🏠 메인": [home_page],
     "📑 수행평가 : 역학과 에너지로 증명하는 최적의 위성 임무 궤도 설계 탐구": [
         video_analysis_eval_page,
