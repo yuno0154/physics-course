@@ -246,6 +246,7 @@ st.sidebar.markdown("""
         <div style="font-size: 1.6rem; margin-bottom: 8px;">⚛️</div>
         <div style="font-weight: 700; color: #1e293b; font-size: 0.9rem;">사곡고등학교 물리실</div>
         <div style="color: #64748b; font-size: 0.7rem;">Student Learning Portal v2.0</div>
+        <div style="color: #475569; font-size: 0.75rem; font-weight: 600; margin-top: 6px;">만든이 수석교사 최연호</div>
     </div>
 """, unsafe_allow_html=True)
 
