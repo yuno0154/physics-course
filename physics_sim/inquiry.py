@@ -154,8 +154,8 @@ st.markdown(
 /* 학생 작성 칸 (노란 배경) */
 [data-testid="stTextArea"] textarea, [data-testid="stTextInput"] input {
     background: var(--stu) !important; border:1px solid var(--stu-line) !important; color:#222 !important; }
-button[kind="primary"] { background:#1F3B5C !important; border-color:#1F3B5C !important; }
-button[kind="primary"]:hover { background:#2E6DA4 !important; border-color:#2E6DA4 !important; }
+button[kind="primary"], a[data-testid="stBaseLinkButton-primary"] { background:#1F3B5C !important; border-color:#1F3B5C !important; color:#fff !important; }
+button[kind="primary"]:hover, a[data-testid="stBaseLinkButton-primary"]:hover { background:#2E6DA4 !important; border-color:#2E6DA4 !important; color:#fff !important; }
 .auto-label { font-size:12.5px; color:#2E6DA4; font-weight:600; }
 @media print {
   @page { margin: 14mm; size: A4; }
@@ -436,14 +436,14 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-bar1, bar2, bar3, bar4 = st.columns([3.5, 1.0, 1.2, 1.3])
+bar1, bar2, bar3, bar4, bar5 = st.columns([3.0, 0.95, 1.15, 1.15, 1.35])
 with bar1:
     st.markdown(
         "<div class='legend'>"
         "<span class='sw' style='background:#FFF8DC;border:1px solid #E8C766'></span>"
-        "노란 칸 = 학생이 작성하는 곳 &nbsp;&nbsp; "
+        "노란 칸 = 학생 작성 &nbsp;&nbsp; "
         "<span class='sw' style='background:#EEF4FA;border:1px solid #D5DEE8'></span>"
-        "파란 상자 = 안내 · 작성 예시</div>",
+        "파란 상자 = 안내 · 예시</div>",
         unsafe_allow_html=True,
     )
 with bar2:
@@ -474,6 +474,9 @@ with bar4:
         st.caption("한글 프로그램에서 직접 작성하거나 출력해 초안을 잡을 때 사용하세요.")
         st.download_button("📄 한글 양식 받기 (.hwpx)", FORM, TITLE + ".hwpx", key="inq_pop_hwpx", **FULL)
         st.download_button("🖨️ 인쇄용 PDF 받기 (.pdf)", PDF_BYTES, TITLE + ".pdf", key="inq_pop_pdf", **FULL)
+with bar5:
+    if PADLET:
+        st.link_button("🚀 패들렛 제출방 ↗", PADLET, type="primary", **FULL)
 
 tip(
     "<b>💾 저장</b>으로 내려받은 초안 파일(<code>탐구초안.json</code>)은 <b>내 메일로 보내 저장</b>해 두면, "
