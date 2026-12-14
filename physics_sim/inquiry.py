@@ -6,9 +6,11 @@
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 from zipfile import ZipFile
 import html
 import json
+import os
 import re
 
 import streamlit as st
@@ -17,12 +19,25 @@ import streamlit as st
 # 0. 설정값 및 기본 양식
 # ════════════════════════════════════════════════════════════════════
 ROOT = Path(__file__).resolve().parent
-PADLET = ""
+PADLET = "https://padlet.com/sgh/2-2-2-8-s026e0qcb1v1zvlqhfkb"
 TITLE = "자기주도 탐구 보고서"
 COURSE = "2026학년도 2학기 · 2학년 역학과 에너지"
 DEADLINE = "2026년 12월 23일(수)"
 FORM = (ROOT / "inquiry.hwpx").read_bytes()
 PDF_BYTES = (ROOT / "inquiry.pdf").read_bytes()
+
+
+def _find_font(filename: str) -> str:
+    for base in (ROOT / "fonts", ROOT.parent / "fonts"):
+        p = base / filename
+        if p.exists():
+            return str(p)
+    return ""
+
+
+FONT_REG = _find_font("NanumGothic.ttf")
+FONT_BOLD = _find_font("NanumGothicBold.ttf") or FONT_REG
+FONT_SYM = _find_font("DejaVuSans.ttf")
 
 # 7개 보고서 항목: (제목, 입력 질문/안내, 작성 예시)
 FIELDS = [
@@ -205,7 +220,8 @@ def format_example_html(text: str) -> str:
     return "<br>".join(lines)
 
 
-def filled(group, sid, name, date, topic, answers):
+@st.cache_data(show_spinner=False)
+def filled(group, sid, name, date_str, topic, answers):
     """기본 HWPX 양식에 학생 입력 내용을 채워 새 HWPX 바이트를 반환한다."""
     from xml.dom.minidom import parseString
 
@@ -232,7 +248,7 @@ def filled(group, sid, name, date, topic, answers):
                 put(p.getElementsByTagName("hp:t")[0], line)
                 sub.appendChild(p)
 
-        for cell, val in zip([1, 3, 5, 7], [group, sid, name, str(date)]):
+        for cell, val in zip([1, 3, 5, 7], [group, sid, name, str(date_str)]):
             write(0, cell, val)
         put(doc.getElementsByTagName("hp:p")[1].getElementsByTagName("hp:t")[1], topic)
         write(1, 1, topic)
@@ -247,6 +263,158 @@ def filled(group, sid, name, date, topic, answers):
                 data = "\r\n".join([group, sid, name, topic, *answers]).encode()
             dst.writestr(f, data)
     return out.getvalue()
+
+
+@st.cache_data(show_spinner=False)
+def build_pdf(group, sid, name, date_str, topic, answers):
+    """학생 입력 내용을 한글 글꼴이 포함된 A4 제출용 PDF 바이트로 생성한다."""
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    if not FONT_REG or not os.path.exists(FONT_REG):
+        raise FileNotFoundError("한글 글꼴(NanumGothic.ttf)을 찾을 수 없습니다.")
+
+    if "INQ_NG" not in pdfmetrics.getRegisteredFontNames():
+        pdfmetrics.registerFont(TTFont("INQ_NG", FONT_REG))
+        pdfmetrics.registerFont(TTFont("INQ_NGB", FONT_BOLD if os.path.exists(FONT_BOLD) else FONT_REG))
+    has_sym = bool(FONT_SYM and os.path.exists(FONT_SYM))
+    if has_sym and "INQ_DJ" not in pdfmetrics.getRegisteredFontNames():
+        pdfmetrics.registerFont(TTFont("INQ_DJ", FONT_SYM))
+
+    ng_map = pdfmetrics.getFont("INQ_NG").face.charToGlyph
+    dj_map = pdfmetrics.getFont("INQ_DJ").face.charToGlyph if has_sym else {}
+
+    def esc(s):
+        out = []
+        for ch in re.sub(r"[\x00-\x08\x0b-\x1f]", "", str(s)):
+            e = xml_escape(ch)
+            if ch == "\n":
+                out.append("<br/>")
+            elif ord(ch) not in ng_map and ord(ch) in dj_map:
+                out.append(f"<font name='INQ_DJ'>{e}</font>")
+            else:
+                out.append(e)
+        return "".join(out)
+
+    NAVY = colors.HexColor("#1F3B5C")
+    HEAD = colors.HexColor("#E3ECF6")
+    STU = colors.HexColor("#FFF8DC")
+    STU_L = colors.HexColor("#E0B84A")
+    GRID = colors.HexColor("#B8C4D2")
+
+    def P(size=9.5, bold=False, color="#222222", align=0, lead=None):
+        return ParagraphStyle(
+            "inq",
+            fontName="INQ_NGB" if bold else "INQ_NG",
+            fontSize=size,
+            leading=lead or size * 1.5,
+            textColor=colors.HexColor(color),
+            alignment=align,
+            wordWrap="CJK",
+        )
+
+    W = 178 * mm
+    el = [
+        Paragraph(esc(f"{COURSE} · 자기주도 탐구"), P(8.5, False, "#5B6B7D", 1)),
+        Paragraph(esc(TITLE), P(16, True, "#1F3B5C", 1, 22)),
+        Paragraph(esc(f"탐구 주제: {topic}"), P(11, True, "#2E6DA4", 1, 16)),
+        Spacer(1, 6),
+    ]
+
+    # 상단 기본 정보 표
+    meta_rows = [
+        [
+            Paragraph("수강반", P(8.5, True, "#1F3B5C", 1)),
+            Paragraph(esc(group), P(9, False, "#222222", 1)),
+            Paragraph("원적 학번", P(8.5, True, "#1F3B5C", 1)),
+            Paragraph(esc(sid), P(9, False, "#222222", 1)),
+        ],
+        [
+            Paragraph("이름", P(8.5, True, "#1F3B5C", 1)),
+            Paragraph(esc(name), P(9, False, "#222222", 1)),
+            Paragraph("작성일", P(8.5, True, "#1F3B5C", 1)),
+            Paragraph(esc(date_str), P(9, False, "#222222", 1)),
+        ],
+    ]
+    meta_tbl = Table(meta_rows, colWidths=[28 * mm, 61 * mm, 28 * mm, 61 * mm])
+    meta_tbl.setStyle(
+        TableStyle(
+            [
+                ("GRID", (0, 0), (-1, -1), 0.5, GRID),
+                ("BACKGROUND", (0, 0), (0, -1), HEAD),
+                ("BACKGROUND", (2, 0), (2, -1), HEAD),
+                ("BACKGROUND", (1, 0), (1, -1), STU),
+                ("BACKGROUND", (3, 0), (3, -1), STU),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ]
+        )
+    )
+    el += [meta_tbl, Spacer(1, 8)]
+
+    # 1~7번 탐구 항목
+    for i, ((label, _, _), ans) in enumerate(zip(FIELDS, answers), 1):
+        hdr = Table([[Paragraph(f"{i}. {esc(label)}", P(11, True, "#1F3B5C"))]], colWidths=[W])
+        hdr.setStyle(
+            TableStyle(
+                [
+                    ("LINEBELOW", (0, 0), (-1, -1), 1.1, NAVY),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                    ("TOPPADDING", (0, 0), (-1, -1), 6),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                ]
+            )
+        )
+        el += [hdr, Spacer(1, 3)]
+
+        # 긴 답변도 페이지 경계에서 자연스럽게 나뉘도록 줄 단위 행으로 구성한다.
+        raw_lines = str(ans).strip().split("\n") if str(ans).strip() else ["(미작성)"]
+        body_rows = [
+            [Paragraph(esc(ln) if ln.strip() else "&nbsp;", P(9.5, False, "#222222" if str(ans).strip() else "#C0392B"))]
+            for ln in raw_lines
+        ]
+        box = Table(body_rows, colWidths=[W])
+        box.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, -1), STU),
+                    ("BOX", (0, 0), (-1, -1), 0.8, STU_L),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                    ("TOPPADDING", (0, 0), (-1, 0), 6),
+                    ("BOTTOMPADDING", (0, -1), (-1, -1), 6),
+                    ("TOPPADDING", (0, 1), (-1, -1), 1),
+                    ("BOTTOMPADDING", (0, 0), (-1, -2), 1),
+                ]
+            )
+        )
+        el += [box, Spacer(1, 5)]
+
+    def footer(cv, doc_):
+        cv.saveState()
+        cv.setFont("INQ_NG", 7.5)
+        cv.setFillColor(colors.HexColor("#8A97A6"))
+        cv.drawString(16 * mm, 9 * mm, f"사곡고등학교 2학년 역학과 에너지 · 자기주도 탐구 보고서 ({group} {sid} {name})")
+        cv.drawRightString(194 * mm, 9 * mm, f"{doc_.page}쪽")
+        cv.restoreState()
+
+    bio = BytesIO()
+    SimpleDocTemplate(
+        bio,
+        pagesize=A4,
+        leftMargin=16 * mm,
+        rightMargin=16 * mm,
+        topMargin=14 * mm,
+        bottomMargin=16 * mm,
+        title=f"{TITLE} - {topic}",
+    ).build(el, onFirstPage=footer, onLaterPages=footer)
+    return bio.getvalue()
 
 
 def make_draft_bytes():
@@ -505,38 +673,69 @@ for idx, (cname, ok) in enumerate(checks):
     ck[idx % 5].markdown(("✅ " if ok else "⬜ ") + cname)
 
 with st.container(border=True):
-    st.markdown("<div class='card-t'>📥 완성 보고서 파일 받기 및 제출</div>", unsafe_allow_html=True)
+    st.markdown("<div class='card-t'>📥 완성 보고서 파일 생성 (HWPX · PDF) 및 제출</div>", unsafe_allow_html=True)
 
-    d1, d2 = st.columns([1.6, 1.0])
     if all_ready:
-        kst_date = datetime.now(timezone(timedelta(hours=9))).date()
-        report = filled(group, sid, name, kst_date, topic, answers)
+        kst_date = str(datetime.now(timezone(timedelta(hours=9))).date())
+        ans_tuple = tuple(answers)
+        base_name = f"{group}_{sid}_{name}_탐구보고서"
+        hwpx_bytes = filled(group, sid, name, kst_date, topic, ans_tuple)
+        try:
+            pdf_out = build_pdf(group, sid, name, kst_date, topic, ans_tuple)
+            pdf_err = None
+        except Exception as e:
+            pdf_out = None
+            pdf_err = str(e)
+
+        st.success("모든 항목이 채워졌습니다! 아래에서 완성된 **한글(.hwpx)**과 **PDF(.pdf)** 보고서를 내려받으세요.")
+        d1, d2, d3 = st.columns([1.35, 1.35, 1.0])
         d1.download_button(
-            f"⬇️ 작성한 보고서 받기 · HWPX ({group}_{sid}_탐구보고서.hwpx)",
-            report,
-            file_name=f"{group}_{sid}_탐구보고서.hwpx",
+            "⬇️ 완성 보고서 받기 · HWPX",
+            hwpx_bytes,
+            file_name=f"{base_name}.hwpx",
             type="primary",
-            key="inq_dl_final",
+            key="inq_dl_final_hwpx",
+            **FULL,
+        )
+        if pdf_out:
+            d2.download_button(
+                "⬇️ 완성 보고서 받기 · PDF",
+                pdf_out,
+                file_name=f"{base_name}.pdf",
+                mime="application/pdf",
+                type="primary",
+                key="inq_dl_final_pdf",
+                **FULL,
+            )
+        else:
+            d2.warning(f"PDF 생성 실패: {pdf_err}")
+        d3.download_button(
+            "💾 중간 초안 저장 (JSON)",
+            make_draft_bytes(),
+            file_name="탐구초안.json",
+            mime="application/json",
+            key="inq_bottom_save",
             **FULL,
         )
     else:
         missing = [cname for cname, ok in checks if not ok]
+        d1, d2 = st.columns([1.8, 1.0])
         d1.warning(
-            "완성 보고서(.hwpx)를 받으려면 빠진 항목을 먼저 채워 주세요: **" + ", ".join(missing) + "**"
+            "완성 보고서(.hwpx · .pdf)를 생성하려면 빠진 항목을 먼저 채워 주세요: **" + ", ".join(missing) + "**"
         )
-    d2.download_button(
-        "💾 중간 초안 저장 (JSON)",
-        make_draft_bytes(),
-        file_name="탐구초안.json",
-        mime="application/json",
-        key="inq_bottom_save",
-        **FULL,
-    )
+        d2.download_button(
+            "💾 중간 초안 저장 (JSON)",
+            make_draft_bytes(),
+            file_name="탐구초안.json",
+            mime="application/json",
+            key="inq_bottom_save",
+            **FULL,
+        )
 
     st.markdown(
         """
 **제출 방법 (패들렛)**
-1. 위 버튼으로 **완성된 보고서(.hwpx)**를 내려받습니다. (빈 양식을 받아 한글에서 직접 쓴 경우 그 파일을 준비하세요.)
+1. 위 버튼으로 **완성된 보고서(.hwpx 또는 .pdf)**를 내려받습니다. (빈 양식을 받아 한글에서 직접 쓴 경우 그 파일을 준비하세요.)
 2. 패들렛 게시물 제목은 아래 순서대로 입력합니다: **`수강반 | 원적 학번 5자리 | 이름 | 탐구 주제`**
 3. 완성한 보고서 파일을 첨부하여 패들렛 제출까지 마쳐 주세요.
 """
@@ -554,7 +753,7 @@ with st.container(border=True):
             f"""<a href="{PADLET}" target="_blank" style="text-decoration:none;">
 <div style="background:#1F3B5C;color:#fff;border-radius:10px;padding:14px;text-align:center;font-weight:700;font-size:16px;box-shadow:0 2px 6px rgba(0,0,0,0.15);margin:10px 0 12px;">
 🚀 [자기주도 탐구 제출방 (패들렛)] 새 창에서 열기 ↗
-<div style="font-size:12px;font-weight:normal;color:#B8C9E0;margin-top:4px;">제목 형식: 수강반 | 원적 학번 5자리 | 이름 | 탐구 주제 · 완성 보고서(.hwpx) 첨부</div>
+<div style="font-size:12px;font-weight:normal;color:#B8C9E0;margin-top:4px;">2-2 · 2-8 자기주도 탐구 제출방 · 완성 보고서(.hwpx 또는 .pdf) 첨부</div>
 </div></a>""",
             unsafe_allow_html=True,
         )
