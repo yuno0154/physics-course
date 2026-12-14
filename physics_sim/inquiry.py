@@ -331,7 +331,7 @@ def build_pdf(group, sid, name, date_str, topic, answers):
         [
             Paragraph("수강반", P(8.5, True, "#1F3B5C", 1)),
             Paragraph(esc(group), P(9, False, "#222222", 1)),
-            Paragraph("원적 학번", P(8.5, True, "#1F3B5C", 1)),
+            Paragraph("학번", P(8.5, True, "#1F3B5C", 1)),
             Paragraph(esc(sid), P(9, False, "#222222", 1)),
         ],
         [
@@ -494,16 +494,16 @@ with st.container(border=True):
     st.markdown("<div class='card-t'>👤 학생 정보 및 탐구 주제</div>", unsafe_allow_html=True)
     c1, c2, c3 = st.columns([1, 1.2, 1.2])
     group = c1.selectbox("수강반", ["2-2", "2-8"], key="inq_class")
-    sid = c2.text_input("원적 학번 (5자리)", key="inq_id", placeholder="예: 20201").strip()
+    sid = c2.text_input("학번 (5자리)", key="inq_id", placeholder="예: 20201").strip()
     name = c3.text_input("이름", key="inq_name", placeholder="예: 홍길동").strip()
     if sid and not re.fullmatch(r"2[0-9]{4}", sid):
-        st.warning("학번은 2로 시작하는 5자리 원적 학번으로 입력해 주세요. (예: 20201)")
+        st.warning("학번은 2로 시작하는 5자리 숫자로 입력해 주세요. (예: 20201)")
     topic = st.text_input(
         "탐구 주제",
         key="inq_topic",
         placeholder="예시와 다른 나만의 제목을 적어 보세요.",
     ).strip()
-    tip("원적 학번 5자리(예: 20201), 이름, 탐구 주제를 정확히 입력해 주세요. 완성 보고서 파일 이름과 패들렛 제목에 자동으로 반영됩니다.")
+    tip("학번 5자리(예: 20201), 이름, 탐구 주제를 정확히 입력해 주세요. 완성 보고서 파일 이름과 패들렛 제목에 자동으로 반영됩니다.")
 
 # ════════════════════════════════════════════════════════════════════
 # 5. 탐구 안내 (배움·윤리 · 원칙 · 진행 순서 · 질문 예시 7가지)
@@ -661,7 +661,7 @@ for i, (label, hint, example) in enumerate(FIELDS):
 # ════════════════════════════════════════════════════════════════════
 sid_valid = bool(re.fullmatch(r"2[0-9]{4}", sid))
 checks = [
-    ("원적 학번 (5자리)", sid_valid),
+    ("학번 (5자리)", sid_valid),
     ("이름", bool(name)),
     ("탐구 주제", bool(topic)),
 ] + [(f"{i + 1}. {FIELDS[i][0]}", bool(answers[i])) for i in range(len(FIELDS))]
@@ -739,7 +739,7 @@ with st.container(border=True):
         """
 **제출 방법 (패들렛)**
 1. 위 버튼으로 **완성된 보고서(.hwpx 또는 .pdf)**를 내려받습니다. (빈 양식을 받아 한글에서 직접 쓴 경우 그 파일을 준비하세요.)
-2. 패들렛 게시물 제목은 아래 순서대로 입력합니다: **`수강반 | 원적 학번 5자리 | 이름 | 탐구 주제`**
+2. 패들렛 게시물 제목은 아래 순서대로 입력합니다: **`수강반 | 학번 5자리 | 이름 | 탐구 주제`**
 3. 완성한 보고서 파일을 첨부하여 패들렛 제출까지 마쳐 주세요.
 """
     )
